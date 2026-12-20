@@ -103,3 +103,19 @@ app/
 The Transactions page records buy transactions in the existing `transactions` table. The account dropdown displays the brokerage account name and available cash but submits the corresponding `accounts.id`. The form accepts a ticker symbol, share quantity, price per share, and trade date. Symbols are normalized to uppercase. Quantity and price support four decimal places, matching the database schema.
 
 When a purchase is submitted, the application deducts the purchase total from `accounts.cash_balance` and inserts the transaction inside one PostgreSQL transaction. The cash deduction is rounded to cents because `cash_balance` is `NUMERIC(18,2)`; the transaction quantity and price retain four-decimal precision. If the account does not exist, has insufficient cash, or the insert fails, the database transaction is rolled back. The page displays the 50 most recent transactions. The current schema supports buys only.
+
+## Debt tracking
+
+Two additional modules are available under **Entries**:
+
+- **Debts** (`/debts/`) stores each loan's name, account number, recurring payment day (1–31), opening date, maturity date, original principal, term in months, annual interest rate, and scheduled payment amount. Existing debt records can be updated with the Edit control.
+- **Debt Payments** (`/debt-payments/`) records the debt, payment date, principal paid, interest paid, and resulting outstanding principal balance.
+
+The payment form displays debt names but submits the corresponding `debts.id`. The application calculates `loan_balance` automatically by subtracting the principal portion from the most recently recorded balance (or the original loan amount for the first payment). Interest does not reduce principal. Payments cannot be backdated ahead of a newer recorded payment, and principal cannot exceed the outstanding balance. The debt row is locked while a payment is recorded to prevent concurrent submissions from calculating against the same old balance.
+
+For a new database, execute `DEBT_TABLES.sql` once. If the debt tables already exist, execute `DEBT_COLUMNS_MIGRATION.sql` once to add the account-number and payment-day columns. The application does not create or migrate tables automatically. The current implementation records payment history; it does not connect debt payments to bank-account cash balances or automatically calculate amortization schedules.
+
+
+## Debt tracking schema update
+
+The Debts page now stores an account number (`TEXT`) and recurring payment day (`SMALLINT`, 1–31). For an existing database, run `DEBT_COLUMNS_MIGRATION.sql` once. Existing debt rows can then be completed from the **Edit** control on the Debts page. New debt records require both fields.

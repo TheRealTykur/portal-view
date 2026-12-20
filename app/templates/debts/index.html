@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Debts | Finance Dashboard{% endblock %}
+{% block content %}
+<div class="page-heading mb-4">
+  <a href="{{ url_for('home') }}" class="text-decoration-none">&larr; Dashboard</a>
+  <h1 class="h2 mt-3 mb-1">Debts</h1>
+  <p class="text-secondary mb-0">Manage loan details and review outstanding principal balances.</p>
+</div>
+{% with messages = get_flashed_messages(with_categories=true) %}{% for category, message in messages %}<div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>{% endfor %}{% endwith %}
+<div class="card shadow-sm mb-4">
+  <div class="card-header bg-white"><h2 class="h5 mb-0">Add a debt</h2></div>
+  <div class="card-body">
+    <form method="post" action="{{ url_for('debts.create') }}" class="row g-3">
+      <div class="col-12 col-md-4"><label class="form-label" for="debt_name">Debt name</label><input class="form-control" id="debt_name" name="debt_name" maxlength="150" placeholder="e.g. Auto Loan - Credit Union" required></div>
+      <div class="col-12 col-md-4"><label class="form-label" for="account_number">Account number</label><input class="form-control" id="account_number" name="account_number" maxlength="50" autocomplete="off" required></div>
+      <div class="col-12 col-md-4"><label class="form-label" for="payment_day">Payment day of month</label><input class="form-control" type="number" id="payment_day" name="payment_day" min="1" max="31" step="1" placeholder="e.g. 23" required></div>
+      <div class="col-12 col-md-3"><label class="form-label" for="date_opened">Date opened</label><input class="form-control" type="date" id="date_opened" name="date_opened" value="{{ today }}" required></div>
+      <div class="col-12 col-md-3"><label class="form-label" for="maturity_date">Maturity date</label><input class="form-control" type="date" id="maturity_date" name="maturity_date" required></div>
+      <div class="col-12 col-md-3"><label class="form-label" for="original_loan_amount">Original loan amount ($)</label><input class="form-control" type="number" id="original_loan_amount" name="original_loan_amount" min="0.01" step="0.01" required></div>
+      <div class="col-12 col-md-3"><label class="form-label" for="term_months">Term (months)</label><input class="form-control" type="number" id="term_months" name="term_months" min="1" max="1200" step="1" required></div>
+      <div class="col-12 col-md-4"><label class="form-label" for="interest_rate">Annual interest rate (%)</label><input class="form-control" type="number" id="interest_rate" name="interest_rate" min="0" step="0.00001" placeholder="e.g. 6.25000" required></div>
+      <div class="col-12 col-md-4"><label class="form-label" for="payment_amount">Scheduled payment ($)</label><input class="form-control" type="number" id="payment_amount" name="payment_amount" min="0.01" step="0.01" required></div>
+      <div class="col-12 col-md-4 d-flex align-items-end justify-content-end"><button class="btn btn-primary" type="submit">Save debt</button></div>
+    </form>
+  </div>
+</div>
+<div class="d-flex justify-content-between align-items-center mb-3"><h2 class="h5 mb-0">Recorded debts</h2><span class="small text-secondary">{{ debts|length }} total</span></div>
+{% if debts %}
+<div class="card shadow-sm"><div class="table-responsive"><table class="table table-hover table-striped align-middle mb-0 debt-table">
+<thead class="table-light"><tr><th>Debt</th><th>Account number</th><th>Pay date</th><th>Opened</th><th>Maturity</th><th class="text-end">Original amount</th><th class="text-end">Term</th><th class="text-end">Rate</th><th class="text-end">Payment</th><th class="text-end">Current balance</th><th></th></tr></thead>
+<tbody>{% for debt in debts %}<tr>
+<td class="fw-medium text-nowrap">{{ debt[1] }}</td><td class="text-nowrap">{{ debt[2] or '—' }}</td><td class="text-nowrap">{{ debt[3] ~ ' of month' if debt[3] else '—' }}</td>
+<td class="text-nowrap">{{ debt[4].strftime('%Y-%m-%d') }}</td><td class="text-nowrap">{{ debt[5].strftime('%Y-%m-%d') if debt[5] else '—' }}</td>
+<td class="text-end money">${{ '{:,.2f}'.format(debt[6]) }}</td><td class="text-end">{{ debt[7] }} mo.</td><td class="text-end">{{ '{:,.5f}'.format(debt[8]) }}%</td><td class="text-end money">${{ '{:,.2f}'.format(debt[9]) }}</td><td class="text-end fw-semibold money">${{ '{:,.2f}'.format(debt[10]) }}</td>
+<td class="text-end"><button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#edit-debt-{{ debt[0] }}" aria-expanded="false">Edit</button></td></tr>
+<tr class="edit-row"><td colspan="11" class="p-0 border-0"><div class="collapse" id="edit-debt-{{ debt[0] }}"><div class="bg-body-tertiary p-3 border-bottom"><form method="post" action="{{ url_for('debts.update', debt_id=debt[0]) }}" class="row g-3">
+<div class="col-12 col-md-4"><label class="form-label">Debt name</label><input class="form-control" name="debt_name" maxlength="150" value="{{ debt[1] }}" required></div><div class="col-12 col-md-4"><label class="form-label">Account number</label><input class="form-control" name="account_number" maxlength="50" value="{{ debt[2] or '' }}" required></div><div class="col-12 col-md-4"><label class="form-label">Payment day (1–31)</label><input class="form-control" type="number" name="payment_day" min="1" max="31" value="{{ debt[3] or '' }}" required></div>
+<div class="col-12 col-md-3"><label class="form-label">Date opened</label><input class="form-control" type="date" name="date_opened" value="{{ debt[4].isoformat() }}" required></div><div class="col-12 col-md-3"><label class="form-label">Maturity date</label><input class="form-control" type="date" name="maturity_date" value="{{ debt[5].isoformat() if debt[5] else '' }}" required></div><div class="col-12 col-md-3"><label class="form-label">Original amount ($)</label><input class="form-control" type="number" name="original_loan_amount" min="0.01" step="0.01" value="{{ debt[6] }}" required></div><div class="col-12 col-md-3"><label class="form-label">Term (months)</label><input class="form-control" type="number" name="term_months" min="1" max="1200" value="{{ debt[7] }}" required></div><div class="col-12 col-md-3"><label class="form-label">Interest rate (%)</label><input class="form-control" type="number" name="interest_rate" min="0" step="0.00001" value="{{ debt[8] }}" required></div><div class="col-12 col-md-3"><label class="form-label">Scheduled payment ($)</label><input class="form-control" type="number" name="payment_amount" min="0.01" step="0.01" value="{{ debt[9] }}" required></div><div class="col-12 d-flex justify-content-end"><button class="btn btn-primary btn-sm" type="submit">Save changes</button></div>
+</form></div></div></td></tr>{% endfor %}</tbody>
+</table></div></div>
+{% else %}<div class="alert alert-light border">No debts have been added yet.</div>{% endif %}
+{% endblock %}

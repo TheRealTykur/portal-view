@@ -14,6 +14,8 @@ NAVIGATION = [
             {"label": "Brokerage Accounts", "endpoint": "accounts.index", "enabled": True},
             {"label": "Bank Accounts", "endpoint": "accounts.bank_accounts", "enabled": True},
             {"label": "Transactions", "endpoint": "transactions.index", "enabled": True},
+            {"label": "Debts", "endpoint": "debts.index", "enabled": True},
+            {"label": "Debt Payments", "endpoint": "debt_payments.index", "enabled": True},
         ],
     },
 ]

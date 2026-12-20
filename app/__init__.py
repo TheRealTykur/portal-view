@@ -8,6 +8,8 @@ from app.core.navigation import NAVIGATION
 from app.modules.accounts import bp as accounts_bp
 from app.modules.transactions import bp as transactions_bp
 from app.modules.reports import bp as reports_bp
+from app.modules.debts import bp as debts_bp
+from app.modules.debt_payments import bp as debt_payments_bp
 
 
 def create_app(config_class=Config):
@@ -20,6 +22,8 @@ def create_app(config_class=Config):
     app.register_blueprint(accounts_bp)
     app.register_blueprint(transactions_bp)
     app.register_blueprint(reports_bp)
+    app.register_blueprint(debts_bp)
+    app.register_blueprint(debt_payments_bp)
 
     @app.get("/")
     def home():
