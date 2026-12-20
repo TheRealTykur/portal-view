@@ -2,63 +2,86 @@
 
 A modular Flask dashboard hosted on the UGREEN NAS and connected to an existing PostgreSQL database.
 
-## Current milestone
+## Current functionality
 
-- Flask application factory
-- PostgreSQL connection pool using psycopg 3
-- Read-only database health check at `/health`
-- Configurable grouped navigation and dashboard tiles
-- Placeholder pages for Accounts, Transactions, and Reports
-- Docker deployment
+- Flask application factory and PostgreSQL connection pool using psycopg 3.
+- Database health check at `/health`.
+- Configurable grouped navigation and dashboard tiles.
+- Account Summary showing account cash, holdings, market prices, and total account value.
+- Separate market-price updater using the free `yfinance` Python package.
+- Market prices are cached in PostgreSQL; the dashboard does not call Yahoo Finance on every page load.
 
-No database tables are created or modified by this starter application.
+## Database requirements
+
+The application expects these tables to exist before use:
+
+- `accounts`
+- `transactions`
+- `market_prices`
+
+The application does not create or migrate database tables. Create the tables using the SQL schema documented separately.
+
+The `market_prices` table must have a unique `symbol` and the columns `current_price`, `currency_code`, and `price_updated_at`. The updater inserts a placeholder row with a zero price for any ticker found in `transactions` but missing from `market_prices`. A successful Yahoo Finance response replaces that placeholder.
+
+## Market-price updates
+
+The `market-updater` service:
+
+- Finds distinct ticker symbols in `transactions`.
+- Adds missing symbols to `market_prices` automatically.
+- Requests 15-minute price history from Yahoo Finance during regular U.S. equity market hours (weekdays, 9:30 a.m.–4:00 p.m. Eastern).
+- Stores the latest available 15-minute closing price and update timestamp.
+- Keeps the previous successful price if Yahoo Finance returns no usable data or a request fails.
+
+Yahoo Finance access through `yfinance` is unofficial and may be delayed, throttled, or changed by Yahoo. This is intended for a personal dashboard, not trading execution or guaranteed real-time pricing. Exchange holidays are not explicitly calendared; a day with no returned data simply leaves the previous price unchanged.
 
 ## Configure
 
-1. Copy `.env.example` to `.env`.
-2. Set `DB_USER` and `DB_PASSWORD`.
-3. Set a unique, long `FLASK_SECRET_KEY`.
-4. Confirm the NAS PostgreSQL service accepts connections from Docker containers.
+1. Set the database connection values in `.env`.
+2. Set a unique, long `FLASK_SECRET_KEY`.
+3. Confirm the NAS PostgreSQL service accepts connections from Docker containers.
+4. Confirm the three required tables exist in PostgreSQL.
 
 Do not commit `.env` to Git.
 
-## Run with Docker
+## Deploy through the UGREEN Docker interface
 
-From the project directory:
+The Compose configuration defines two services:
 
-```bash
-docker compose up --build -d
+- `finance-web`: the Flask/Gunicorn website, exposed on port `5000`.
+- `market-updater`: a separate background process that refreshes prices. It uses the same image and environment variables but runs `python -m app.services.price_updater` instead of Gunicorn.
+
+Update/redeploy the existing project in the UGREEN Docker interface using the updated project files and Compose configuration. Both services need to be running. The updater's output is available in its container logs.
+
+Open the dashboard at `http://NAS_IP:5000`.
+
+## Price and account-value behavior
+
+For each account, the summary calculates:
+
+`cash_balance + sum(shares held * current market price)`
+
+The current schema records buys only. Holdings are therefore calculated by summing purchased quantities per account and ticker. If any holding has no valid market price yet, the account total is marked incomplete rather than presenting a misleading partial total. The individual holding remains visible with an unavailable price.
+
+The displayed price is the latest available Yahoo Finance 15-minute candle close, not a guaranteed live quote. Prices can be delayed. The page can be refreshed to read the latest values already stored in PostgreSQL.
+
+## Project structure additions
+
+```text
+app/
+  modules/
+    reports/
+      routes.py
+  services/
+    price_updater.py
+  templates/
+    reports/
+      account_summary.html
 ```
-
-Open:
-
-- Dashboard: `http://NAS_IP:5000`
-- Database health: `http://NAS_IP:5000/health`
-
-Stop:
-
-```bash
-docker compose down
-```
-
-## Run locally for development
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
-python run.py
-```
-
-## Add or disable navigation items
-
-Edit `app/core/navigation.py`. Each item has an `enabled` property. Setting it to `False` hides it from the dashboard and dropdown. It does not delete its code or database data.
 
 ## Security notes
 
 - Keep the application on your trusted LAN initially.
 - Do not expose port 5000 directly to the public internet.
 - Use a dedicated PostgreSQL application role with only the required permissions when practical.
-- The initial health check executes only `SELECT 1`; it does not write to the database.
-- The default Flask secret key is for development only. Set `FLASK_SECRET_KEY` in `.env`.
+- Set `FLASK_SECRET_KEY` in `.env`; do not use the development fallback in production.

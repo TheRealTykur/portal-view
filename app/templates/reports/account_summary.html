@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+
+{% block title %}Account Summary | Finance Dashboard{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+  <div>
+    <a href="{{ url_for('home') }}" class="text-decoration-none">← Dashboard</a>
+    <h1 class="h2 mt-3 mb-1">Account Summary</h1>
+    <p class="text-secondary mb-0">Cash and current market value of your holdings.</p>
+  </div>
+  <a href="{{ url_for('reports.summary') }}" class="btn btn-outline-secondary btn-sm">Refresh</a>
+</div>
+
+{% if accounts %}
+  <div class="row g-3">
+    {% for account in accounts %}
+    <div class="col-12">
+      <section class="card shadow-sm">
+        <div class="card-body">
+          <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+            <div>
+              <h2 class="h5 mb-1">{{ account.name }}</h2>
+              <span class="text-secondary small">{{ account.account_type|replace('_', ' ')|title }}</span>
+            </div>
+            <div class="text-md-end">
+              <div class="small text-secondary">Total account value</div>
+              {% if account.total_value is not none %}
+                <div class="fs-4 fw-semibold">${{ "{:,.2f}".format(account.total_value) }}</div>
+              {% else %}
+                <div class="fs-5 fw-semibold text-warning">Incomplete</div>
+                <div class="small text-secondary">One or more holding prices are unavailable.</div>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="row g-3 mb-3">
+            <div class="col-12 col-sm-6">
+              <div class="summary-metric">
+                <div class="small text-secondary">Cash balance</div>
+                <div class="fw-semibold">${{ "{:,.2f}".format(account.cash_balance) }}</div>
+              </div>
+            </div>
+            <div class="col-12 col-sm-6">
+              <div class="summary-metric">
+                <div class="small text-secondary">Current holdings value</div>
+                {% if account.all_prices_available %}
+                  <div class="fw-semibold">${{ "{:,.2f}".format(account.holdings_value) }}</div>
+                {% else %}
+                  <div class="fw-semibold">Partially unavailable</div>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+
+          {% if account.holdings %}
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th scope="col">Ticker</th>
+                  <th scope="col" class="text-end">Shares</th>
+                  <th scope="col" class="text-end">Average cost</th>
+                  <th scope="col" class="text-end">Current price</th>
+                  <th scope="col" class="text-end">Current value</th>
+                  <th scope="col">Price updated</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for holding in account.holdings %}
+                <tr>
+                  <th scope="row">{{ holding.symbol }}</th>
+                  <td class="text-end">{{ "{:,.4f}".format(holding.shares) }}</td>
+                  <td class="text-end">${{ "{:,.4f}".format(holding.average_cost) }}</td>
+                  <td class="text-end">
+                    {% if holding.current_price is not none %}
+                      ${{ "{:,.4f}".format(holding.current_price) }}
+                    {% else %}
+                      <span class="text-warning">Unavailable</span>
+                    {% endif %}
+                  </td>
+                  <td class="text-end">
+                    {% if holding.holding_value is not none %}
+                      ${{ "{:,.2f}".format(holding.holding_value) }}
+                    {% else %}
+                      —
+                    {% endif %}
+                  </td>
+                  <td class="small text-secondary">
+                    {% if holding.price_updated_at %}
+                      {{ holding.price_updated_at.strftime('%Y-%m-%d %H:%M UTC') }}
+                    {% else %}
+                      Not yet updated
+                    {% endif %}
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+            <p class="text-secondary small mb-0">No holdings recorded in this account.</p>
+          {% endif %}
+        </div>
+      </section>
+    </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="alert alert-info" role="status">
+    No accounts found. Add an account before viewing its summary.
+  </div>
+{% endif %}
+
+<p class="small text-secondary mt-3 mb-0">
+  Market prices are retrieved periodically and may be delayed. An account total is shown only when every holding has a valid market price.
+</p>
+{% endblock %}

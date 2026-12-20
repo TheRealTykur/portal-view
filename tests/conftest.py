@@ -15,12 +15,10 @@ class TestConfig:
 
 
 @pytest.fixture()
-def app():
-    application = create_app(TestConfig)
-    yield application
-    pool = application.extensions.get("db_pool")
-    if pool:
-        pool.close()
+def app(monkeypatch):
+    # Route tests use fake database connections and do not require a live DB.
+    monkeypatch.setattr("app.init_db_pool", lambda application: None)
+    return create_app(TestConfig)
 
 
 @pytest.fixture()
