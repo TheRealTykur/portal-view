@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} | Finance Dashboard{% endblock %}
+{% block content %}
+<a href="{{ url_for('home') }}" class="text-decoration-none">← Dashboard</a>
+<h1 class="h2 mt-3">{{ title }}</h1>
+<p class="text-secondary">{{ description }}</p>
+{% endblock %}

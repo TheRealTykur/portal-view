@@ -1,0 +1,9 @@
+services:
+  finance-web:
+    build: .
+    container_name: finance-web
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "5000:5000"
