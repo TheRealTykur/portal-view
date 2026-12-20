@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block title %}Bank Accounts | Finance Dashboard{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+  <div>
+    <a href="{{ url_for('home') }}" class="text-decoration-none">← Dashboard</a>
+    <h1 class="h2 mt-3 mb-1">Bank Accounts</h1>
+    <p class="text-secondary mb-0">Review your bank accounts and update their cash balances.</p>
+  </div>
+  <a href="{{ url_for('accounts.bank_accounts') }}" class="btn btn-outline-secondary btn-sm">Refresh</a>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for category, message in messages %}
+    <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+      {{ message }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+  {% endfor %}
+{% endwith %}
+
+{% if bank_accounts %}
+  <div class="card shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th scope="col">Account name</th>
+            <th scope="col">Last four</th>
+            <th scope="col" class="text-end">Cash balance</th>
+            <th scope="col" class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for account in bank_accounts %}
+          <tr>
+            <td class="fw-medium">{{ account[1] }}</td>
+            <td><span class="font-monospace">••{{ account[2] }}</span></td>
+            <td>
+              <label class="visually-hidden" for="cash-balance-{{ account[0] }}">Cash balance</label>
+              <div class="input-group input-group-sm ms-auto bank-balance-input">
+                <span class="input-group-text">$</span>
+                <input
+                  class="form-control text-end"
+                  id="cash-balance-{{ account[0] }}"
+                  name="cash_balance"
+                  form="bank-account-form-{{ account[0] }}"
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  value="{{ '%.2f'|format(account[3]) }}"
+                  required
+                >
+              </div>
+            </td>
+            <td class="text-end">
+              <form id="bank-account-form-{{ account[0] }}" method="post" action="{{ url_for('accounts.update_bank_account', account_id=account[0]) }}" class="d-inline">
+                <button type="submit" class="btn btn-primary btn-sm">Save</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <p class="small text-secondary mt-3 mb-0">
+    Account names and last four digits are read-only on this page. Update cash balances here; change account names directly in PostgreSQL.
+  </p>
+{% else %}
+  <div class="alert alert-info" role="status">
+    No bank accounts found. Add your accounts to the <code>bank_accounts</code> table in PostgreSQL first.
+  </div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,76 @@
+from contextlib import contextmanager
+from decimal import Decimal
+
+
+def test_bank_accounts_page_lists_accounts(client, monkeypatch):
+    rows = [(1, "Primary Checking", "1234", Decimal("2500.00"))]
+
+    class FakeResult:
+        def fetchall(self):
+            return rows
+
+    class FakeConnection:
+        def execute(self, query, params=None):
+            assert "FROM bank_accounts" in query
+            return FakeResult()
+
+    class FakePool:
+        @contextmanager
+        def connection(self):
+            yield FakeConnection()
+
+    monkeypatch.setattr("app.modules.accounts.routes.get_pool", lambda: FakePool())
+
+    response = client.get("/accounts/bank")
+
+    assert response.status_code == 200
+    assert b"Primary Checking" in response.data
+    assert b"1234" in response.data
+    assert b"2500.00" in response.data
+    assert b"Bank Accounts" in response.data
+
+
+def test_bank_account_update_changes_cash_only(client, monkeypatch):
+    captured = {}
+
+    class FakeResult:
+        rowcount = 1
+
+    class FakeConnection:
+        def execute(self, query, params=None):
+            captured["query"] = query
+            captured["params"] = params
+            return FakeResult()
+
+    class FakePool:
+        @contextmanager
+        def connection(self):
+            yield FakeConnection()
+
+    monkeypatch.setattr("app.modules.accounts.routes.get_pool", lambda: FakePool())
+
+    response = client.post(
+        "/accounts/bank/7/update",
+        data={"cash_balance": "1250.75"},
+    )
+
+    assert response.status_code == 302
+    assert captured["params"] == (Decimal("1250.75"), 7)
+    assert "account_last4" not in captured["query"]
+
+
+def test_bank_account_update_rejects_invalid_balance(client, monkeypatch):
+    class FakePool:
+        @contextmanager
+        def connection(self):
+            raise AssertionError("Database should not be called for invalid input")
+            yield
+
+    monkeypatch.setattr("app.modules.accounts.routes.get_pool", lambda: FakePool())
+
+    response = client.post(
+        "/accounts/bank/7/update",
+        data={"cash_balance": "not-a-number"},
+    )
+
+    assert response.status_code == 302

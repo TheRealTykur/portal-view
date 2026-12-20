@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+
+{% block title %}Transactions | Finance Dashboard{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+  <div>
+    <a href="{{ url_for('home') }}" class="text-decoration-none">← Dashboard</a>
+    <h1 class="h2 mt-3 mb-1">Transactions</h1>
+    <p class="text-secondary mb-0">Record an investment purchase and deduct its cost from the selected account.</p>
+  </div>
+  <a href="{{ url_for('transactions.index') }}" class="btn btn-outline-secondary btn-sm">Refresh</a>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for category, message in messages %}
+    <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+      {{ message }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+  {% endfor %}
+{% endwith %}
+
+<section class="card shadow-sm mb-4">
+  <div class="card-header bg-white">
+    <h2 class="h5 mb-0">Add a buy transaction</h2>
+  </div>
+  <div class="card-body">
+    {% if accounts %}
+    <form method="post" action="{{ url_for('transactions.index') }}">
+      <div class="row g-3">
+        <div class="col-12 col-md-6">
+          <label for="account-id" class="form-label">Account</label>
+          <select class="form-select" id="account-id" name="account_id" required>
+            <option value="" selected disabled>Select an account</option>
+            {% for account in accounts %}
+            <option value="{{ account[0] }}">
+              {{ account[1] }} · Cash: ${{ "{:,.2f}".format(account[2]) }}
+            </option>
+            {% endfor %}
+          </select>
+          <div class="form-text">The account name is shown here; the account ID is submitted to PostgreSQL.</div>
+        </div>
+        <div class="col-12 col-md-6">
+          <label for="trade-date" class="form-label">Trade date</label>
+          <input class="form-control" type="date" id="trade-date" name="trade_date" value="{{ today }}" required>
+        </div>
+        <div class="col-12 col-md-4">
+          <label for="symbol" class="form-label">Ticker symbol</label>
+          <input class="form-control text-uppercase" type="text" id="symbol" name="symbol" maxlength="20" placeholder="e.g. VTI" autocomplete="off" required>
+        </div>
+        <div class="col-12 col-md-4">
+          <label for="quantity" class="form-label">Quantity (shares)</label>
+          <input class="form-control" type="number" id="quantity" name="quantity" min="0.0001" max="99999999999999.9999" step="0.0001" inputmode="decimal" placeholder="e.g. 2.5" required>
+        </div>
+        <div class="col-12 col-md-4">
+          <label for="price" class="form-label">Price per share ($)</label>
+          <input class="form-control" type="number" id="price" name="price" min="0" max="99999999999999.9999" step="0.0001" inputmode="decimal" placeholder="e.g. 245.50" required>
+        </div>
+      </div>
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mt-4">
+        <p class="small text-secondary mb-0">Submitting deducts quantity × price from the account's cash balance. The debit is rounded to cents.</p>
+        <button type="submit" class="btn btn-primary">Save transaction</button>
+      </div>
+    </form>
+    {% else %}
+    <div class="alert alert-info mb-0" role="status">
+      No brokerage accounts are available. Add an account to the <code>accounts</code> table before recording a transaction.
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<section>
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <h2 class="h5 mb-1">Recent transactions</h2>
+      <p class="small text-secondary mb-0">Showing the 50 most recent buys.</p>
+    </div>
+  </div>
+  {% if recent_transactions %}
+  <div class="card shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th scope="col">Trade date</th>
+            <th scope="col">Account</th>
+            <th scope="col">Ticker</th>
+            <th scope="col" class="text-end">Quantity</th>
+            <th scope="col" class="text-end">Price</th>
+            <th scope="col" class="text-end">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for transaction in recent_transactions %}
+          <tr>
+            <td>{{ transaction[1].strftime('%Y-%m-%d') }}</td>
+            <td>{{ transaction[2] }}</td>
+            <th scope="row">{{ transaction[3] }}</th>
+            <td class="text-end">{{ "{:,.4f}".format(transaction[4]) }}</td>
+            <td class="text-end">${{ "{:,.4f}".format(transaction[5]) }}</td>
+            <td class="text-end">${{ "{:,.2f}".format(transaction[6]) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% else %}
+  <div class="alert alert-light border" role="status">No transactions have been recorded yet.</div>
+  {% endif %}
+</section>
+{% endblock %}

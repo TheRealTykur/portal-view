@@ -6,6 +6,8 @@ PostgreSQL schema for tracking buys across multiple investment accounts (Roth IR
 
 ```
 accounts 1 ──────< transactions >────── 1 market_prices
+
+bank_accounts (independent cash-account register)
 ```
 
 - One **account** has many **transactions**.
@@ -25,6 +27,22 @@ accounts 1 ──────< transactions >────── 1 market_prices
 | `name`         | `TEXT`          | `NOT NULL`, `UNIQUE`                 | Display name, e.g. `Roth IRA`                      |
 | `account_type` | `TEXT`          | `NOT NULL`                           | Grouping key, e.g. `roth_ira`, `brokerage`, `hsa`  |
 | `cash_balance` | `NUMERIC(18,2)` | `NOT NULL`, default `0`, `>= 0`      | Uninvested cash currently in the account           |
+
+
+### `bank_accounts`
+
+This table is separate from brokerage `accounts`. It tracks manually maintained bank-account balances.
+
+| Column | Type | Constraints | Notes |
+|---|---|---|---|
+| `id` | `INTEGER IDENTITY` | Primary key | Auto-generated |
+| `account_name` | `TEXT` | `NOT NULL` | Editable display name |
+| `account_last4` | `CHAR(4)` | `NOT NULL`, exactly four digits | Stable account identifier; not unique because different banks can share the same last four digits |
+| `cash_balance` | `NUMERIC(18,2)` | `NOT NULL`, default `0` | Manually updated cash balance; negative values are allowed for overdrafts |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL`, default `NOW()` | Row creation time |
+| `updated_at` | `TIMESTAMPTZ` | `NOT NULL`, default `NOW()` | Last application update time |
+
+A database trigger prevents `account_last4` from being changed after insertion. The Bank Accounts page permits edits to `account_name` and `cash_balance` only.
 
 ### `transactions`
 
@@ -77,6 +95,32 @@ CREATE TABLE IF NOT EXISTS transactions (
 CREATE INDEX IF NOT EXISTS idx_transactions_account_id ON transactions(account_id);
 CREATE INDEX IF NOT EXISTS idx_transactions_symbol ON transactions(symbol);
 
+
+CREATE TABLE IF NOT EXISTS bank_accounts (
+    id              INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    account_name    TEXT NOT NULL,
+    account_last4   CHAR(4) NOT NULL CHECK (account_last4 ~ '^[0-9]{4}$'),
+    cash_balance    NUMERIC(18,2) NOT NULL DEFAULT 0.00,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE OR REPLACE FUNCTION prevent_bank_account_last4_change()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF NEW.account_last4 IS DISTINCT FROM OLD.account_last4 THEN
+        RAISE EXCEPTION 'Bank account last four digits cannot be changed';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_bank_account_last4_immutable ON bank_accounts;
+CREATE TRIGGER trg_bank_account_last4_immutable
+BEFORE UPDATE ON bank_accounts
+FOR EACH ROW
+EXECUTE FUNCTION prevent_bank_account_last4_change();
+
 CREATE TABLE IF NOT EXISTS market_prices (
     id               SERIAL PRIMARY KEY,
     symbol           TEXT NOT NULL UNIQUE CHECK (symbol = UPPER(symbol)),
@@ -110,6 +154,13 @@ INSERT INTO accounts (name, account_type) VALUES
     ('Brokerage', 'brokerage'),
     ('HSA',       'hsa')
 ON CONFLICT (name) DO NOTHING;
+```
+
+### Add a bank account
+
+```sql
+INSERT INTO bank_accounts (account_name, account_last4, cash_balance)
+VALUES ('Primary Checking', '1234', 2500.00);
 ```
 
 ### Add a transaction (a buy)
@@ -221,5 +272,6 @@ ORDER BY a.name, h.symbol;
 - **Market prices:** `market_prices` stores the latest cached quote per ticker. The web application populates missing ticker rows from `transactions` and updates prices through Yahoo Finance using `yfinance`. A zero price is used only as an initial placeholder until the first successful update.
 - **Price freshness:** Yahoo Finance data accessed through `yfinance` is unofficial and may be delayed or unavailable. `price_updated_at` records when the application last successfully refreshed the stored price.
 - **Foreign key protection:** an account with transactions can't be deleted, and a transaction can't reference an account that doesn't exist.
+- **Bank accounts:** `bank_accounts` is separate from brokerage accounts. Balances and display names are updated manually on `/accounts/bank`; last-four digits are protected by a database trigger.
 - **Buys only:** the schema has no sell side yet. To add sells later, add a `side` column (`'buy'` or `'sell'`) rather than using negative quantities. Dividends and fees are cleaner in their own tables.
 - **Cash drift:** if you ever insert a transaction without adjusting `cash_balance`, the two will disagree. A trigger on `transactions` can automate the deduction if you want that guarantee.

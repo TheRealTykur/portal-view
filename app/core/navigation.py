@@ -11,7 +11,8 @@ NAVIGATION = [
     {
         "name": "Entries",
         "items": [
-            {"label": "Accounts", "endpoint": "accounts.index", "enabled": True},
+            {"label": "Brokerage Accounts", "endpoint": "accounts.index", "enabled": True},
+            {"label": "Bank Accounts", "endpoint": "accounts.bank_accounts", "enabled": True},
             {"label": "Transactions", "endpoint": "transactions.index", "enabled": True},
         ],
     },

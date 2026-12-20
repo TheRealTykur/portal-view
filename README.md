@@ -7,7 +7,8 @@ A modular Flask dashboard hosted on the UGREEN NAS and connected to an existing 
 - Flask application factory and PostgreSQL connection pool using psycopg 3.
 - Database health check at `/health`.
 - Configurable grouped navigation and dashboard tiles.
-- Account Summary showing account cash, holdings, market prices, and total account value.
+- Account Summary showing brokerage account cash, holdings, market prices, and total account value.
+- Bank Accounts page for manually tracking bank-account names, last four digits, and editable cash balances.
 - Separate market-price updater using the free `yfinance` Python package.
 - Market prices are cached in PostgreSQL; the dashboard does not call Yahoo Finance on every page load.
 
@@ -18,6 +19,7 @@ The application expects these tables to exist before use:
 - `accounts`
 - `transactions`
 - `market_prices`
+- `bank_accounts`
 
 The application does not create or migrate database tables. Create the tables using the SQL schema documented separately.
 
@@ -53,7 +55,7 @@ The Compose configuration defines two services:
 
 Update/redeploy the existing project in the UGREEN Docker interface using the updated project files and Compose configuration. Both services need to be running. The updater's output is available in its container logs.
 
-Open the dashboard at `http://NAS_IP:5000`.
+Open the dashboard at `http://NAS_IP:5000`. The Bank Accounts page is available under Entries at `/accounts/bank`.
 
 ## Price and account-value behavior
 
@@ -65,6 +67,10 @@ The current schema records buys only. Holdings are therefore calculated by summi
 
 The displayed price is the latest available Yahoo Finance 15-minute candle close, not a guaranteed live quote. Prices can be delayed. The page can be refreshed to read the latest values already stored in PostgreSQL.
 
+## Bank Accounts page
+
+The Bank Accounts page reads from the separate `bank_accounts` table. Add bank accounts manually in PostgreSQL, then visit `/accounts/bank` to edit the account display name and cash balance. The last four digits are displayed but cannot be edited in the application; a PostgreSQL trigger also prevents changing them directly. Different accounts may share the same last four digits, so that column is not unique. Cash balances allow negative values to represent overdrafts.
+
 ## Project structure additions
 
 ```text
@@ -72,11 +78,15 @@ app/
   modules/
     reports/
       routes.py
+    accounts/
+      routes.py
   services/
     price_updater.py
   templates/
     reports/
       account_summary.html
+    accounts/
+      bank_accounts.html
 ```
 
 ## Security notes
