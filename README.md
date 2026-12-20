@@ -9,6 +9,7 @@ A modular Flask dashboard hosted on the UGREEN NAS and connected to an existing 
 - Configurable grouped navigation and dashboard tiles.
 - Account Summary showing brokerage account cash, holdings, market prices, and total account value.
 - Bank Accounts page for manually tracking bank-account names, last four digits, and editable cash balances.
+- Transactions page for recording investment purchases, viewing recent entries, and deducting purchase costs from brokerage account cash.
 - Separate market-price updater using the free `yfinance` Python package.
 - Market prices are cached in PostgreSQL; the dashboard does not call Yahoo Finance on every page load.
 
@@ -55,7 +56,7 @@ The Compose configuration defines two services:
 
 Update/redeploy the existing project in the UGREEN Docker interface using the updated project files and Compose configuration. Both services need to be running. The updater's output is available in its container logs.
 
-Open the dashboard at `http://NAS_IP:5000`. The Bank Accounts page is available under Entries at `/accounts/bank`.
+Open the dashboard at `http://NAS_IP:5000`. The Bank Accounts page is available under Entries at `/accounts/bank`. The Transactions page is available under Entries at `/transactions/`.
 
 ## Price and account-value behavior
 
@@ -95,3 +96,10 @@ app/
 - Do not expose port 5000 directly to the public internet.
 - Use a dedicated PostgreSQL application role with only the required permissions when practical.
 - Set `FLASK_SECRET_KEY` in `.env`; do not use the development fallback in production.
+
+
+## Transactions page
+
+The Transactions page records buy transactions in the existing `transactions` table. The account dropdown displays the brokerage account name and available cash but submits the corresponding `accounts.id`. The form accepts a ticker symbol, share quantity, price per share, and trade date. Symbols are normalized to uppercase. Quantity and price support four decimal places, matching the database schema.
+
+When a purchase is submitted, the application deducts the purchase total from `accounts.cash_balance` and inserts the transaction inside one PostgreSQL transaction. The cash deduction is rounded to cents because `cash_balance` is `NUMERIC(18,2)`; the transaction quantity and price retain four-decimal precision. If the account does not exist, has insufficient cash, or the insert fails, the database transaction is rolled back. The page displays the 50 most recent transactions. The current schema supports buys only.

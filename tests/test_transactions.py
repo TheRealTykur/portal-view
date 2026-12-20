@@ -3,9 +3,8 @@ from datetime import date
 from decimal import Decimal
 
 
-def test_transactions_page_shows_account_names_and_ids(client, monkeypatch):
-    accounts = [(7, "Roth IRA", Decimal("1500.00"))]
-    recent = []
+def test_transactions_page_shows_form_and_account_name(client, monkeypatch):
+    account_rows = [(42, "Roth IRA", Decimal("5000.00"))]
 
     class Result:
         def __init__(self, rows):
@@ -17,9 +16,10 @@ def test_transactions_page_shows_account_names_and_ids(client, monkeypatch):
     class Connection:
         def execute(self, query, params=None):
             if "FROM accounts" in query:
-                return Result(accounts)
-            assert "FROM transactions" in query
-            return Result(recent)
+                return Result(account_rows)
+            if "FROM transactions" in query:
+                return Result([])
+            raise AssertionError(f"Unexpected query: {query}")
 
     class Pool:
         @contextmanager
@@ -31,13 +31,14 @@ def test_transactions_page_shows_account_names_and_ids(client, monkeypatch):
     response = client.get("/transactions/")
 
     assert response.status_code == 200
+    assert b"Enter a purchase" in response.data
     assert b"Roth IRA" in response.data
-    assert b'value="7"' in response.data
+    assert b'value="42"' in response.data
     assert b'name="account_id"' in response.data
-    assert b"Add a buy transaction" in response.data
+    assert b"Recent transactions" in response.data
 
 
-def test_transaction_deducts_cash_and_inserts_using_account_id(client, monkeypatch):
+def test_purchase_deducts_cash_and_inserts_transaction_atomically(client, monkeypatch):
     calls = []
 
     class Result:
@@ -48,13 +49,24 @@ def test_transaction_deducts_cash_and_inserts_using_account_id(client, monkeypat
             return self.row
 
     class Connection:
+        @contextmanager
+        def transaction(self):
+            calls.append(("transaction", "begin"))
+            try:
+                yield
+            except Exception:
+                calls.append(("transaction", "rollback"))
+                raise
+            else:
+                calls.append(("transaction", "commit"))
+
         def execute(self, query, params=None):
             calls.append((query, params))
             if "UPDATE accounts" in query:
-                return Result((7,))
+                return Result((42,))
             if "INSERT INTO transactions" in query:
                 return Result((99,))
-            raise AssertionError("Unexpected query")
+            raise AssertionError(f"Unexpected query: {query}")
 
     class Pool:
         @contextmanager
@@ -66,21 +78,24 @@ def test_transaction_deducts_cash_and_inserts_using_account_id(client, monkeypat
     response = client.post(
         "/transactions/",
         data={
-            "account_id": "7",
+            "account_id": "42",
             "symbol": "vti",
             "quantity": "2.5",
-            "price": "100.1234",
+            "price": "100.1250",
             "trade_date": "2026-12-20",
         },
     )
 
     assert response.status_code == 302
-    assert len(calls) == 2
-    assert calls[0][1] == (Decimal("250.31"), 7, Decimal("250.31"))
-    assert calls[1][1] == (7, "VTI", Decimal("2.5000"), Decimal("100.1234"), date(2026, 12, 20))
+    debit = next(call for call in calls if isinstance(call[0], str) and "UPDATE accounts" in call[0])
+    insert = next(call for call in calls if isinstance(call[0], str) and "INSERT INTO transactions" in call[0])
+    assert debit[1] == (Decimal("250.31"), 42, Decimal("250.31"))
+    assert insert[1] == (42, "VTI", Decimal("2.5000"), Decimal("100.1250"), date(2026, 12, 20))
+    assert calls.index(debit) < calls.index(insert)
+    assert calls[-1] == ("transaction", "commit")
 
 
-def test_transaction_rejects_insufficient_cash_without_insert(client, monkeypatch):
+def test_purchase_with_insufficient_cash_does_not_insert(client, monkeypatch):
     calls = []
 
     class Result:
@@ -91,13 +106,17 @@ def test_transaction_rejects_insufficient_cash_without_insert(client, monkeypatc
             return self.row
 
     class Connection:
+        @contextmanager
+        def transaction(self):
+            yield
+
         def execute(self, query, params=None):
             calls.append(query)
             if "UPDATE accounts" in query:
                 return Result(None)
             if "SELECT id FROM accounts" in query:
-                return Result((7,))
-            raise AssertionError("Transaction should not be inserted")
+                return Result((42,))
+            raise AssertionError(f"Unexpected query: {query}")
 
     class Pool:
         @contextmanager
@@ -109,20 +128,19 @@ def test_transaction_rejects_insufficient_cash_without_insert(client, monkeypatc
     response = client.post(
         "/transactions/",
         data={
-            "account_id": "7",
+            "account_id": "42",
             "symbol": "VTI",
-            "quantity": "10",
+            "quantity": "100",
             "price": "100",
             "trade_date": "2026-12-20",
         },
     )
 
     assert response.status_code == 302
-    assert len(calls) == 2
-    assert "INSERT INTO transactions" not in " ".join(calls)
+    assert not any("INSERT INTO transactions" in query for query in calls)
 
 
-def test_transaction_rejects_invalid_quantity_before_database(client, monkeypatch):
+def test_invalid_purchase_is_rejected_before_database_access(client, monkeypatch):
     class Pool:
         @contextmanager
         def connection(self):
@@ -134,7 +152,7 @@ def test_transaction_rejects_invalid_quantity_before_database(client, monkeypatc
     response = client.post(
         "/transactions/",
         data={
-            "account_id": "7",
+            "account_id": "42",
             "symbol": "VTI",
             "quantity": "0",
             "price": "100",
