@@ -1,7 +1,10 @@
+
 from flask import Flask, render_template
+
 from app.config import Config
 from app.core.database import init_db_pool
 from app.core.navigation import NAVIGATION
+
 from app.modules.accounts import bp as accounts_bp
 from app.modules.transactions import bp as transactions_bp
 from app.modules.reports import bp as reports_bp
@@ -11,6 +14,7 @@ def create_app(config_class=Config):
     app = Flask(__name__)
     app.config.from_object(config_class)
 
+    # Initialize a separate database pool for this worker.
     init_db_pool(app)
 
     app.register_blueprint(accounts_bp)
@@ -19,13 +23,20 @@ def create_app(config_class=Config):
 
     @app.get("/")
     def home():
-        return render_template("home.html", navigation=NAVIGATION)
+        return render_template(
+            "home.html",
+            navigation=NAVIGATION
+        )
 
     @app.get("/health")
     def health():
         from app.core.database import check_database
+
         result = check_database()
-        status_code = 200 if result["database"] == "connected" else 503
+        status_code = (
+            200 if result["database"] == "connected" else 503
+        )
+
         return result, status_code
 
     return app

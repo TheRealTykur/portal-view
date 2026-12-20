@@ -6,7 +6,7 @@
   <p class="text-secondary">Manage accounts, transactions, and financial reports.</p>
 </div>
 {% for group in navigation %}
-  {% set enabled_items = group.items|selectattr('enabled')|list %}
+  {% set enabled_items = group['items']|selectattr('enabled')|list %}
   {% if enabled_items %}
   <section class="mb-4">
     <h2 class="h5 mb-3">{{ group.name }}</h2>

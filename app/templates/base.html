@@ -18,7 +18,7 @@
       <ul class="navbar-nav me-auto">
         <li class="nav-item"><a class="nav-link" href="{{ url_for('home') }}">Home</a></li>
         {% for group in navigation|default([]) %}
-          {% set enabled_items = group.items|selectattr('enabled')|list %}
+          {% set enabled_items = group['items']|selectattr('enabled')|list %}
           {% if enabled_items %}
           <li class="nav-item dropdown">
             <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">{{ group.name }}</a>
