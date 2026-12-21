@@ -28,15 +28,16 @@ The `market_prices` table must have a unique `symbol` and the columns `current_p
 
 ## Market-price updates
 
-The `market-updater` service:
+The separate `market-updater` service performs two price-update jobs:
 
-- Finds distinct ticker symbols in `transactions`.
-- Adds missing symbols to `market_prices` automatically.
-- Requests 15-minute price history from Yahoo Finance during regular U.S. equity market hours (weekdays, 9:30 a.m.–4:00 p.m. Eastern).
-- Stores the latest available 15-minute closing price and update timestamp.
-- Keeps the previous successful price if Yahoo Finance returns no usable data or a request fails.
+- **During regular U.S. equity market hours:** Requests the latest available 15-minute Yahoo Finance candle every 15 minutes and stores its `Close` in `market_prices.current_price`.
+- **After market close:** Starting at 4:15 p.m. Eastern on weekdays, requests daily history and stores the latest completed daily candle in `market_prices.closing_price`, together with its trading date in `closing_price_date`. The updater checks every five minutes while the market is closed and only writes a close when its trading date is newer than the date already stored. If Yahoo has not published the completed candle yet, it retries on the next check. On weekends and before the next session, it can backfill the latest daily close if one is missing.
 
-Yahoo Finance access through `yfinance` is unofficial and may be delayed, throttled, or changed by Yahoo. This is intended for a personal dashboard, not trading execution or guaranteed real-time pricing. Exchange holidays are not explicitly calendared; a day with no returned data simply leaves the previous price unchanged.
+The account summary continues to use `current_price` for its holding valuation. When the daily close is captured, the updater also sets `current_price` to that closing value, so the account summary reflects the official daily candle close after market hours. The separate `closing_price` and `closing_price_date` fields retain the close and its trading date.
+
+For an existing database, run `DAILY_CLOSE_MIGRATION.sql` once before deploying this version. The migration adds `closing_price`, `closing_price_date`, and `closing_price_updated_at` to `market_prices`. The application does not run database migrations automatically.
+
+Yahoo Finance access through `yfinance` is unofficial and may be delayed, throttled, or changed by Yahoo. The daily value is Yahoo Finance's daily candle close, not an exchange-certified feed. Exchange holidays are not explicitly calendared; the updater uses the latest daily candle Yahoo returns and stores each returned trading date only once.
 
 ## Configure
 
@@ -66,7 +67,7 @@ For each account, the summary calculates:
 
 The current schema records buys only. Holdings are therefore calculated by summing purchased quantities per account and ticker. If any holding has no valid market price yet, the account total is marked incomplete rather than presenting a misleading partial total. The individual holding remains visible with an unavailable price.
 
-The displayed price is the latest available Yahoo Finance 15-minute candle close, not a guaranteed live quote. Prices can be delayed. The page can be refreshed to read the latest values already stored in PostgreSQL.
+The displayed holding price is `current_price`, the latest available Yahoo Finance 15-minute candle close during market hours. The separately stored `closing_price` and `closing_price_date` retain the latest completed daily close. Neither is a guaranteed live or exchange-certified quote. Prices can be delayed. The page can be refreshed to read the latest values already stored in PostgreSQL.
 
 ## Bank Accounts page
 

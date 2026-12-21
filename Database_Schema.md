@@ -159,8 +159,17 @@ Stores the latest retrieved market price for each investment ticker.
                                          'USD'             quoted price.
 
   `price_updated_at`   TIMESTAMPTZ       NOT NULL, DEFAULT Last successful
-                                         NOW()             price retrieval
-                                                           timestamp.
+                                         NOW()             intraday price
+                                                           retrieval time.
+
+  `closing_price`      NUMERIC(18,4)     NULL, CHECK       Latest completed
+                                         >= 0              daily closing price.
+
+  `closing_price_date` DATE              NULL              Trading date for
+                                                           `closing_price`.
+
+  `closing_price_updated_at` TIMESTAMPTZ NULL              Time the daily
+                                                           close was stored.
 
   `created_at`         TIMESTAMPTZ       NOT NULL, DEFAULT Date the ticker
                                          NOW()             was first added.
@@ -168,11 +177,13 @@ Stores the latest retrieved market price for each investment ticker.
 
 Notes: - Each ticker has one record. - Multiple transactions can use the
 same ticker. - Symbols must be uppercase. - Prices are retrieved through
-Yahoo Finance using `yfinance`. - The market updater is configured to
-retrieve prices approximately every 15 minutes during regular US market
-hours. - A price of zero may be used as an initial placeholder until the
-first successful retrieval. - `price_updated_at` records retrieval time,
-not necessarily the exact market quote timestamp.
+Yahoo Finance using `yfinance`. - During regular US market hours, the updater
+refreshes `current_price` from the latest available 15-minute candle every
+15 minutes. - After the close, it stores the latest completed daily candle
+separately in `closing_price` and `closing_price_date`, once per trading date.
+- A price of zero may be used as an initial placeholder until the first
+successful retrieval. - `price_updated_at` and
+`closing_price_updated_at` record retrieval times, not exact quote times.
 
 ## 2.4 `bank_accounts`
 
@@ -377,6 +388,10 @@ CREATE TABLE IF NOT EXISTS market_prices (
                      CHECK (current_price >= 0),
     currency_code    CHAR(3) NOT NULL DEFAULT 'USD',
     price_updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    closing_price    NUMERIC(18,4)
+                     CHECK (closing_price IS NULL OR closing_price >= 0),
+    closing_price_date DATE,
+    closing_price_updated_at TIMESTAMPTZ,
     created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 ```
