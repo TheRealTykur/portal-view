@@ -11,6 +11,8 @@ A modular Flask dashboard hosted on the UGREEN NAS and connected to an existing 
 - Bank Accounts page for manually tracking bank-account names, last four digits, and editable cash balances.
 - Transactions page for recording investment purchases, viewing recent entries, and deducting purchase costs from brokerage account cash.
 - Separate market-price updater using the free `yfinance` Python package.
+- Net Worth report with monthly historical snapshots and a current calculated value.
+- Separate monthly snapshotter service scheduled for the 13th at 11:59 PM Eastern.
 - Market prices are cached in PostgreSQL; the dashboard does not call Yahoo Finance on every page load.
 
 ## Database requirements
@@ -21,6 +23,9 @@ The application expects these tables to exist before use:
 - `transactions`
 - `market_prices`
 - `bank_accounts`
+- `debts`
+- `debt_payments`
+- `net_worth_history`
 
 The application does not create or migrate database tables. Create the tables using the SQL schema documented separately.
 
@@ -50,12 +55,13 @@ Do not commit `.env` to Git.
 
 ## Deploy through the UGREEN Docker interface
 
-The Compose configuration defines two services:
+The Compose configuration defines three services:
 
 - `finance-web`: the Flask/Gunicorn website, exposed on port `5000`.
-- `market-updater`: a separate background process that refreshes prices. It uses the same image and environment variables but runs `python -m app.services.price_updater` instead of Gunicorn.
+- `market-updater`: a background process that refreshes prices using `python -m app.services.price_updater`.
+- `net-worth-snapshotter`: a background process that checks the monthly snapshot schedule using `python -m app.services.net_worth_snapshotter`.
 
-Update/redeploy the existing project in the UGREEN Docker interface using the updated project files and Compose configuration. Both services need to be running. The updater's output is available in its container logs.
+All three services use the same image and `.env` configuration. Update/redeploy the existing project in the UGREEN Docker interface using the updated project files and Compose configuration. All three services should be running. Each background service writes its activity and errors to its own container logs.
 
 Open the dashboard at `http://NAS_IP:5000`. The Bank Accounts page is available under Entries at `/accounts/bank`. The Transactions page is available under Entries at `/transactions/`.
 
@@ -120,3 +126,27 @@ For a new database, execute `DEBT_TABLES.sql` once. If the debt tables already e
 ## Debt tracking schema update
 
 The Debts page now stores an account number (`TEXT`) and recurring payment day (`SMALLINT`, 1–31). For an existing database, run `DEBT_COLUMNS_MIGRATION.sql` once. Existing debt rows can then be completed from the **Edit** control on the Debts page. New debt records require both fields.
+
+
+## Net Worth Report
+
+The Reports menu includes a Net Worth report. Current net worth is calculated
+as all bank account balances plus cash and current holdings value across all
+investment accounts, less the latest outstanding principal balance for every
+debt.
+
+The report provides an All Time / year filter and a date-versus-amount bar
+chart. Historical bars come from `net_worth_history`; the current bar is
+calculated when the report is opened or refreshed.
+
+### Monthly snapshots
+
+Run `NET_WORTH_HISTORY.sql` once against PostgreSQL before deploying this
+feature. Docker Compose includes a separate `finance-net-worth-snapshotter`
+service. It records one snapshot on the 13th of each month at 11:59 PM
+`America/New_York` time.
+
+A snapshot is skipped if any investment holding is missing a usable current
+market price. The service checks every 15 seconds and uses the date as the
+primary key to prevent duplicate snapshots. Historical data begins
+accumulating after deployment.

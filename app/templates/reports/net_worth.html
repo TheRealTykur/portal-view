@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+
+{% block title %}Net Worth | Finance Dashboard{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+  <div>
+    <a href="{{ url_for('home') }}" class="text-decoration-none">← Dashboard</a>
+    <h1 class="h2 mt-3 mb-1">Net Worth</h1>
+    <p class="text-secondary mb-0">Monthly net worth history and your latest calculated position.</p>
+  </div>
+  <a href="{{ url_for('reports.net_worth', year=selected_year) }}" class="btn btn-outline-secondary btn-sm">Refresh</a>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-12 col-md-6 col-xl-3">
+    <section class="card shadow-sm h-100"><div class="card-body">
+      <div class="small text-secondary mb-1">Current net worth</div>
+      {% if current.net_worth is not none %}
+        <div class="fs-3 fw-semibold">${{ "{:,.2f}".format(current.net_worth) }}</div>
+        <div class="small text-secondary">Calculated {{ today.strftime('%b %d, %Y') }}</div>
+      {% else %}
+        <div class="fs-5 fw-semibold text-warning">Incomplete</div>
+        <div class="small text-secondary">{{ current.missing_price_count }} holding price(s) unavailable.</div>
+      {% endif %}
+    </div></section>
+  </div>
+  <div class="col-12 col-md-6 col-xl-3">
+    <section class="card shadow-sm h-100"><div class="card-body">
+      <div class="small text-secondary mb-1">Bank accounts</div>
+      <div class="fs-4 fw-semibold">${{ "{:,.2f}".format(current.bank_total) }}</div>
+    </div></section>
+  </div>
+  <div class="col-12 col-md-6 col-xl-3">
+    <section class="card shadow-sm h-100"><div class="card-body">
+      <div class="small text-secondary mb-1">Investment accounts</div>
+      {% if current.missing_price_count %}
+        <div class="fs-5 fw-semibold text-warning">Incomplete</div>
+        <div class="small text-secondary">Cash plus priced holdings; {{ current.missing_price_count }} holding price(s) unavailable.</div>
+      {% else %}
+        <div class="fs-4 fw-semibold">${{ "{:,.2f}".format(current.investment_total) }}</div>
+        <div class="small text-secondary">Cash plus current holdings value</div>
+      {% endif %}
+    </div></section>
+  </div>
+  <div class="col-12 col-md-6 col-xl-3">
+    <section class="card shadow-sm h-100"><div class="card-body">
+      <div class="small text-secondary mb-1">Outstanding loans</div>
+      <div class="fs-4 fw-semibold">${{ "{:,.2f}".format(current.debt_total) }}</div>
+      <div class="small text-secondary">Subtracted from assets</div>
+    </div></section>
+  </div>
+</div>
+
+{% if current.missing_price_count %}
+<div class="alert alert-warning" role="alert">
+  Current net worth cannot be calculated completely because {{ current.missing_price_count }}
+  investment holding price(s) are missing or still set to zero. The current bar and monthly
+  snapshot will be withheld until all holding prices are available.
+</div>
+{% endif %}
+
+<section class="card shadow-sm">
+  <div class="card-body">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+      <div>
+        <h2 class="h5 mb-1">Net Worth History</h2>
+        <p class="small text-secondary mb-0">Monthly snapshots are recorded on the 13th at 11:59 PM Eastern.</p>
+      </div>
+      <form method="get" action="{{ url_for('reports.net_worth') }}" class="d-flex align-items-center gap-2">
+        <label for="year-filter" class="small text-secondary">Period</label>
+        <select id="year-filter" name="year" class="form-select form-select-sm" onchange="this.form.submit()">
+          <option value="all" {% if selected_year == 'all' %}selected{% endif %}>All time</option>
+          {% for year in available_years %}
+          <option value="{{ year }}" {% if selected_year == year %}selected{% endif %}>{{ year }}</option>
+          {% endfor %}
+        </select>
+      </form>
+    </div>
+
+    {% if chart_labels %}
+      <div class="net-worth-chart-wrap">
+        <canvas id="netWorthChart" aria-label="Bar chart of net worth by date" role="img"></canvas>
+      </div>
+    {% else %}
+      <div class="text-center py-5">
+        <h3 class="h6">No net worth history yet</h3>
+        <p class="text-secondary mb-0">
+          Your first historical snapshot will be recorded on the next 13th at 11:59 PM Eastern.
+        </p>
+      </div>
+    {% endif %}
+  </div>
+</section>
+
+<p class="small text-secondary mt-3 mb-0">
+  Historical bars show saved monthly snapshots. The current bar is calculated from the latest
+  bank balances, investment account cash and holdings, and outstanding loan balances.
+</p>
+
+{% if chart_labels %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+  const chartLabels = {{ chart_labels|tojson }};
+  const chartValues = {{ chart_values|tojson }};
+  const chartIsCurrent = {{ chart_is_current|tojson }};
+  const currency = new Intl.NumberFormat("en-US", {
+    style: "currency", currency: "USD", maximumFractionDigits: 0
+  });
+  const exactCurrency = new Intl.NumberFormat("en-US", {
+    style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2
+  });
+
+  new Chart(document.getElementById("netWorthChart"), {
+    type: "bar",
+    data: {
+      labels: chartLabels,
+      datasets: [{
+        label: "Net Worth",
+        data: chartValues,
+        backgroundColor: chartIsCurrent.map(isCurrent =>
+          isCurrent ? "rgba(25, 135, 84, 0.82)" : "rgba(13, 110, 253, 0.68)"
+        ),
+        borderColor: chartIsCurrent.map(isCurrent =>
+          isCurrent ? "rgb(25, 135, 84)" : "rgb(13, 110, 253)"
+        ),
+        borderWidth: 1,
+        borderRadius: 4,
+        maxBarThickness: 48
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: { label: context => exactCurrency.format(context.parsed.y) }
+        }
+      },
+      scales: {
+        x: {
+          title: { display: true, text: "Date" },
+          grid: { display: false }
+        },
+        y: {
+          beginAtZero: true,
+          title: { display: true, text: "Amount (USD)" },
+          ticks: { callback: value => currency.format(value) }
+        }
+      }
+    }
+  });
+</script>
+{% endif %}
+{% endblock %}

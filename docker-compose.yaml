@@ -15,3 +15,11 @@ services:
     env_file:
       - .env
     command: ["python", "-m", "app.services.price_updater"]
+
+  net-worth-snapshotter:
+    build: .
+    container_name: finance-net-worth-snapshotter
+    restart: unless-stopped
+    env_file:
+      - .env
+    command: ["python", "-m", "app.services.net_worth_snapshotter"]

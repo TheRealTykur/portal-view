@@ -1,10 +1,16 @@
+from datetime import datetime
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
-from flask import render_template
+from flask import redirect, render_template, request, url_for
 
 from app.core.database import get_pool
 from app.core.navigation import NAVIGATION
 from app.modules.reports import bp
+from app.services.net_worth import calculate_current_net_worth
+
+
+NEW_YORK = ZoneInfo('America/New_York')
 
 
 ACCOUNT_SUMMARY_SQL = """
@@ -92,7 +98,10 @@ def summary():
             "current_price": current_price if price_is_available else None,
             "holding_value": holding_value,
             "currency_code": currency_code or "USD",
-            "price_updated_at": price_updated_at,
+            "price_updated_at": (
+                price_updated_at.astimezone(NEW_YORK)
+                if price_updated_at is not None else None
+            ),
         })
 
     accounts = list(accounts_by_id.values())
@@ -114,11 +123,84 @@ def summary():
     )
 
 
-@bp.get("/holdings")
-def holdings():
+@bp.get("/net-worth")
+def net_worth():
+    """Display monthly net worth history and the latest calculated value."""
+    today = datetime.now(NEW_YORK).date()
+    current_year = today.year
+    selected_year = request.args.get("year", "all").strip().lower()
+
+    if selected_year != "all":
+        try:
+            selected_year = int(selected_year)
+            if selected_year < 1900 or selected_year > current_year:
+                raise ValueError
+        except ValueError:
+            selected_year = "all"
+
+    with get_pool().connection() as connection:
+        current = calculate_current_net_worth(connection)
+        available_year_rows = connection.execute(
+            """
+            SELECT DISTINCT EXTRACT(YEAR FROM record_date)::INTEGER AS year
+            FROM net_worth_history
+            ORDER BY year DESC;
+            """
+        ).fetchall()
+
+        if selected_year == "all":
+            history_rows = connection.execute(
+                """
+                SELECT record_date, net_worth
+                FROM net_worth_history
+                WHERE record_date < %s
+                ORDER BY record_date;
+                """,
+                (today,),
+            ).fetchall()
+        else:
+            history_rows = connection.execute(
+                """
+                SELECT record_date, net_worth
+                FROM net_worth_history
+                WHERE EXTRACT(YEAR FROM record_date)::INTEGER = %s
+                  AND record_date < %s
+                ORDER BY record_date;
+                """,
+                (selected_year, today),
+            ).fetchall()
+
+    available_years = sorted(
+        {int(row[0]) for row in available_year_rows if row[0] is not None}
+        | {current_year},
+        reverse=True,
+    )
+
+    chart_labels = [row[0].strftime("%b %d, %Y") for row in history_rows]
+    chart_values = [float(row[1]) for row in history_rows]
+    chart_is_current = [False] * len(history_rows)
+
+    include_current_bar = selected_year == "all" or selected_year == current_year
+    if include_current_bar and current["net_worth"] is not None:
+        chart_labels.append(f"Current • {today.strftime('%b %d, %Y')}")
+        chart_values.append(float(current["net_worth"]))
+        chart_is_current.append(True)
+
     return render_template(
-        "module_placeholder.html",
-        title="Holdings",
-        description="A dedicated holdings report will be added in a later stage.",
+        "reports/net_worth.html",
+        title="Net Worth",
+        current=current,
+        today=today,
+        selected_year=selected_year,
+        available_years=available_years,
+        chart_labels=chart_labels,
+        chart_values=chart_values,
+        chart_is_current=chart_is_current,
         navigation=NAVIGATION,
     )
+
+
+@bp.get("/holdings")
+def holdings():
+    """Keep old bookmarks working after Holdings is replaced by Net Worth."""
+    return redirect(url_for("reports.net_worth"))

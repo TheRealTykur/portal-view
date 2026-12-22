@@ -5,7 +5,7 @@ NAVIGATION = [
         "name": "Reports",
         "items": [
             {"label": "Account Summary", "endpoint": "reports.summary", "enabled": True},
-            {"label": "Holdings", "endpoint": "reports.holdings", "enabled": True},
+            {"label": "Net Worth", "endpoint": "reports.net_worth", "enabled": True},
         ],
     },
     {

@@ -63,7 +63,7 @@
                   <th scope="col" class="text-end">Average cost</th>
                   <th scope="col" class="text-end">Current price</th>
                   <th scope="col" class="text-end">Current value</th>
-                  <th scope="col">Price updated</th>
+                  <th scope="col">Price updated (Eastern)</th>
                 </tr>
               </thead>
               <tbody>
@@ -88,7 +88,7 @@
                   </td>
                   <td class="small text-secondary">
                     {% if holding.price_updated_at %}
-                      {{ holding.price_updated_at.strftime('%Y-%m-%d %H:%M UTC') }}
+                      {{ holding.price_updated_at.strftime('%Y-%m-%d %I:%M %p %Z') }}
                     {% else %}
                       Not yet updated
                     {% endif %}

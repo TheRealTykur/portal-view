@@ -13,6 +13,7 @@ It tracks:
 -   Bank accounts and cash balances
 -   Loans and other debts
 -   Historical debt payments
+-   Monthly net worth snapshots
 
 The database uses relational tables, primary keys, foreign keys, and
 constraints to maintain data integrity.
@@ -42,6 +43,10 @@ debts
    | 1-to-many
    |
 debt_payments
+
+
+net_worth_history
+   (independent historical snapshots)
 ```
 
   -----------------------------------------------------------------------
@@ -338,6 +343,24 @@ Example payment:
   Total Payment            \$500.00
   Remaining Balance     \$24,650.00
 
+## 2.7 `net_worth_history`
+
+Stores one historical net worth value for each monthly snapshot date.
+
+| Column | Data Type | Constraints | Description |
+|---|---|---|---|
+| `record_date` | DATE | PRIMARY KEY | Eastern-local date of the snapshot, normally the 13th. |
+| `net_worth` | NUMERIC(18,2) | NOT NULL | Total assets minus outstanding loan balances. |
+
+Notes:
+- The snapshot service records the value on the 13th at 11:59 PM
+  `America/New_York` time.
+- The table intentionally contains only the date and net worth value.
+- The current report value is calculated dynamically and is not written
+  to this table except when the scheduled snapshot runs.
+- A snapshot is withheld if any investment holding is missing a usable price.
+
+
 ------------------------------------------------------------------------
 
 # 3. Complete SQL Table Creation
@@ -483,6 +506,15 @@ CREATE INDEX IF NOT EXISTS idx_debt_payments_debt_id
 
 CREATE INDEX IF NOT EXISTS idx_debt_payments_payment_date
     ON debt_payments(payment_date);
+```
+
+## 3.7 Net Worth History
+
+``` sql
+CREATE TABLE IF NOT EXISTS net_worth_history (
+    record_date DATE PRIMARY KEY,
+    net_worth   NUMERIC(18,2) NOT NULL
+);
 ```
 
 ------------------------------------------------------------------------
@@ -889,3 +921,4 @@ unrelated data.
     account balances.
 7.  Debt payment history should be preserved. Do not overwrite
     historical payments when updating loan information.
+
