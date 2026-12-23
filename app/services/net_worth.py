@@ -30,9 +30,17 @@ account_values AS (
     LEFT JOIN market_prices AS mp ON UPPER(BTRIM(mp.symbol)) = h.symbol
     GROUP BY a.id, a.cash_balance
 ),
+latest_401k_snapshot AS (
+    SELECT MAX(snapshot_date) AS snapshot_date
+    FROM "401k_fund_snapshots"
+),
 retirement_401k_totals AS (
-    SELECT COALESCE(SUM(cash_balance), 0) AS total
-    FROM "401k"
+    SELECT COALESCE(SUM(h.quantity * f.price), 0) AS total
+    FROM "401k_fund_snapshots" AS f
+    JOIN "401k_holdings" AS h
+      ON h.snapshot_date = f.snapshot_date AND h.symbol = f.symbol
+    JOIN latest_401k_snapshot AS latest
+      ON latest.snapshot_date = f.snapshot_date
 ),
 investment_totals AS (
     SELECT

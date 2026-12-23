@@ -48,15 +48,23 @@ def summary():
         rows = connection.execute(ACCOUNT_SUMMARY_SQL).fetchall()
         retirement_rows = connection.execute(
             """
-            SELECT id, account_name, cash_balance
-            FROM "401k"
-            ORDER BY account_name, id;
+            WITH latest AS (
+                SELECT MAX(snapshot_date) AS snapshot_date
+                FROM "401k_fund_snapshots"
+            )
+            SELECT h.contribution_type, SUM(h.quantity * f.price) AS market_value
+            FROM "401k_fund_snapshots" AS f
+            JOIN "401k_holdings" AS h
+              ON h.snapshot_date = f.snapshot_date AND h.symbol = f.symbol
+            JOIN latest ON latest.snapshot_date = f.snapshot_date
+            GROUP BY h.contribution_type
+            ORDER BY h.contribution_type;
             """
         ).fetchall()
 
     retirement_accounts = [
-        {"id": row[0], "name": row[1], "cash_balance": row[2]}
-        for row in retirement_rows
+        {"id": index, "name": row[0], "cash_balance": row[1]}
+        for index, row in enumerate(retirement_rows, start=1)
     ]
 
     accounts_by_id = {}

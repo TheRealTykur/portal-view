@@ -22,12 +22,12 @@ def test_account_summary_displays_current_values(client, monkeypatch):
 
     class FakeConnection:
         def execute(self, query):
-            if 'FROM "401k"' in query:
+            if 'FROM "401k_fund_snapshots"' in query:
                 class RetirementResult:
                     def fetchall(self):
-                        return [(10, "Employee Pre-tax", Decimal("20168.97")),
-                                (11, "Safe Harbor Company Match", Decimal("5000.00")),
-                                (12, "Employee Roth", Decimal("2500.00"))]
+                        return [("Employee Pre-tax", Decimal("20168.97")),
+                                ("Safe Harbor Company Match", Decimal("5000.00")),
+                                ("Employee Roth", Decimal("2500.00"))]
                 return RetirementResult()
             assert "market_prices" in query
             return FakeResult()
@@ -51,7 +51,7 @@ def test_account_summary_displays_current_values(client, monkeypatch):
     assert b"HSA" in response.data
     assert b"$50.00" in response.data
     assert b"No holdings recorded" in response.data
-    assert b"401(k) Accounts" in response.data
+    assert b"401(k) Holdings" in response.data
     assert b"Employee Pre-tax" in response.data
     assert b"$20,168.97" in response.data
     assert b"Safe Harbor Company Match" in response.data

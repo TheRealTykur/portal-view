@@ -39,7 +39,7 @@
         <div class="small text-secondary">Cash plus priced holdings; {{ current.missing_price_count }} holding price(s) unavailable.</div>
       {% else %}
         <div class="fs-4 fw-semibold">${{ "{:,.2f}".format(current.investment_total) }}</div>
-        <div class="small text-secondary">Brokerage cash, holdings, and 401(k) balances</div>
+        <div class="small text-secondary">Brokerage cash, holdings, and 401(k) fund value</div>
       {% endif %}
     </div></section>
   </div>
@@ -95,7 +95,7 @@
 
 <p class="small text-secondary mt-3 mb-0">
   Historical bars show saved monthly snapshots. The current bar is calculated from the latest
-  bank balances, brokerage cash and holdings, 401(k) balances, and outstanding loan balances.
+  bank balances, brokerage cash and holdings, 401(k) fund holdings, and outstanding loan balances.
 </p>
 
 {% if chart_labels %}
