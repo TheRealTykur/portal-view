@@ -7,10 +7,19 @@
   <div>
     <a href="{{ url_for('home') }}" class="text-decoration-none">← Dashboard</a>
     <h1 class="h2 mt-3 mb-1">Account Summary</h1>
-    <p class="text-secondary mb-0">Cash and current market value of your holdings.</p>
+    <p class="text-secondary mb-0">Brokerage holdings and cash, plus separate 401(k) retirement balances.</p>
   </div>
   <a href="{{ url_for('reports.summary') }}" class="btn btn-outline-secondary btn-sm">Refresh</a>
 </div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for category, message in messages %}
+    <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+      {{ message }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+  {% endfor %}
+{% endwith %}
 
 {% if accounts %}
   <div class="row g-3">
@@ -111,6 +120,43 @@
     No accounts found. Add an account before viewing its summary.
   </div>
 {% endif %}
+
+<section class="card shadow-sm mt-4">
+  <div class="card-body">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div>
+        <h2 class="h5 mb-1">401(k) Accounts</h2>
+        <p class="small text-secondary mb-0">Retirement balances are included in investment assets and net worth.</p>
+      </div>
+      <a href="{{ url_for('accounts.retirement_accounts') }}" class="btn btn-outline-primary btn-sm">Update 401(k) Balances</a>
+      {% if retirement_accounts %}
+        <div class="text-md-end">
+          <div class="small text-secondary">Total 401(k) balance</div>
+          <div class="fs-5 fw-semibold">${{ "{:,.2f}".format(retirement_accounts|sum(attribute='cash_balance')) }}</div>
+        </div>
+      {% endif %}
+    </div>
+    {% if retirement_accounts %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr><th scope="col">Account</th><th scope="col" class="text-end">Balance</th></tr>
+          </thead>
+          <tbody>
+            {% for account in retirement_accounts %}
+            <tr>
+              <th scope="row" class="fw-medium">{{ account.name }}</th>
+              <td class="text-end">${{ "{:,.2f}".format(account.cash_balance) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="text-secondary small mb-0">No 401(k) accounts found. Run the included database migration to move accounts marked with last four digits 4010.</p>
+    {% endif %}
+  </div>
+</section>
 
 <p class="small text-secondary mt-3 mb-0">
   Market prices are retrieved periodically and may be delayed. An account total is shown only when every holding has a valid market price.

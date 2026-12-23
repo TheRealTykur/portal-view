@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}401(k) Accounts | Finance Dashboard{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+  <div>
+    <a href="{{ url_for('home') }}" class="text-decoration-none">← Dashboard</a>
+    <h1 class="h2 mt-3 mb-1">401(k) Accounts</h1>
+    <p class="text-secondary mb-0">Review and update your 401(k) retirement account balances.</p>
+  </div>
+  <a href="{{ url_for('accounts.retirement_accounts') }}" class="btn btn-outline-secondary btn-sm">Refresh</a>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for category, message in messages %}
+    <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+      {{ message }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+  {% endfor %}
+{% endwith %}
+
+{% if retirement_accounts %}
+  <div class="card shadow-sm">
+    <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <span class="fw-semibold">Retirement balances</span>
+      <span class="text-secondary small">Combined total: <strong>${{ "{:,.2f}".format(retirement_accounts|sum(attribute='cash_balance')) }}</strong></span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th scope="col">Account name</th>
+            <th scope="col" class="text-end">Balance</th>
+            <th scope="col" class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for account in retirement_accounts %}
+          <tr>
+            <td class="fw-medium">{{ account.name }}</td>
+            <td>
+              <label class="visually-hidden" for="401k-balance-{{ account.id }}">Balance</label>
+              <div class="input-group input-group-sm ms-auto bank-balance-input">
+                <span class="input-group-text">$</span>
+                <input class="form-control text-end" id="401k-balance-{{ account.id }}" name="cash_balance" form="401k-form-{{ account.id }}" type="text" inputmode="decimal" autocomplete="off" value="{{ '%.2f'|format(account.cash_balance) }}" required>
+              </div>
+            </td>
+            <td class="text-end">
+              <form id="401k-form-{{ account.id }}" method="post" action="{{ url_for('accounts.update_401k_account', account_id=account.id) }}" class="d-inline">
+                <button type="submit" class="btn btn-primary btn-sm">Save</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <p class="small text-secondary mt-3 mb-0">Account names are read-only here. Update the balances and select Save for the corresponding account. These balances are included in investment assets and net worth.</p>
+{% else %}
+  <div class="alert alert-info" role="status">
+    No 401(k) accounts found. Run the included database migration to move accounts marked with last four digits 4010.
+  </div>
+{% endif %}
+{% endblock %}

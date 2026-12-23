@@ -26,6 +26,8 @@ def test_net_worth_is_assets_less_debts_when_prices_available():
     class Connection:
         def execute(self, query):
             assert "bank_accounts" in query
+            assert '"401k"' in query
+            assert "retirement_401k_totals" in query
             assert "market_prices" in query
             assert "debt_payments" in query
             return Result()

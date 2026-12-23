@@ -8,7 +8,8 @@ A modular Flask dashboard hosted on the UGREEN NAS and connected to an existing 
 - Database health check at `/health`.
 - Configurable grouped navigation and dashboard tiles.
 - Account Summary showing brokerage account cash, holdings, market prices, and total account value.
-- Bank Accounts page for manually tracking bank-account names, last four digits, and editable cash balances.
+- Separate 401(k) section for Employee Pre-tax, Safe Harbor Company Match, and Employee Roth balances, included in investment assets and net worth.
+- Bank Accounts page for manually tracking ordinary bank-account names, last four digits, and editable cash balances; accounts marked with last four digits `4010` are migrated to the dedicated `"401k"` table.
 - Transactions page for recording investment purchases, viewing recent entries, and deducting purchase costs from brokerage account cash.
 - Separate market-price updater using the free `yfinance` Python package.
 - Net Worth report with monthly historical snapshots and a current calculated value.
@@ -23,11 +24,12 @@ The application expects these tables to exist before use:
 - `transactions`
 - `market_prices`
 - `bank_accounts`
+- `"401k"`
 - `debts`
 - `debt_payments`
 - `net_worth_history`
 
-The application does not create or migrate database tables. Create the tables using the SQL schema documented separately.
+The application does not create or migrate database tables. Create the tables using the SQL schema documented separately. For an existing database, run `migrations/001_create_401k_and_move_4010.sql` once before deploying this version; it preserves and transfers the balances from `bank_accounts` rows marked `4010`.
 
 The `market_prices` table must have a unique `symbol` and the columns `current_price`, `currency_code`, and `price_updated_at`. The updater inserts a placeholder row with a zero price for any ticker found in `transactions` but missing from `market_prices`. A successful Yahoo Finance response replaces that placeholder.
 
@@ -49,7 +51,7 @@ Yahoo Finance access through `yfinance` is unofficial and may be delayed, thrott
 1. Set the database connection values in `.env`.
 2. Set a unique, long `FLASK_SECRET_KEY`.
 3. Confirm the NAS PostgreSQL service accepts connections from Docker containers.
-4. Confirm the three required tables exist in PostgreSQL.
+4. Confirm all required tables exist in PostgreSQL, including the new `"401k"` table.
 
 Do not commit `.env` to Git.
 
@@ -63,7 +65,7 @@ The Compose configuration defines three services:
 
 All three services use the same image and `.env` configuration. Update/redeploy the existing project in the UGREEN Docker interface using the updated project files and Compose configuration. All three services should be running. Each background service writes its activity and errors to its own container logs.
 
-Open the dashboard at `http://NAS_IP:5000`. The Bank Accounts page is available under Entries at `/accounts/bank`. The Transactions page is available under Entries at `/transactions/`.
+Open the dashboard at `http://NAS_IP:5000`. The Bank Accounts page is available under Entries at `/accounts/bank`. The 401(k) Accounts balance editor is available under Entries at `/accounts/401k`. The Transactions page is available under Entries at `/transactions/`.
 
 ## Price and account-value behavior
 
@@ -77,7 +79,18 @@ The displayed holding price is `current_price`, the latest available Yahoo Finan
 
 ## Bank Accounts page
 
-The Bank Accounts page reads from the separate `bank_accounts` table. Add bank accounts manually in PostgreSQL, then visit `/accounts/bank` to edit the account display name and cash balance. The last four digits are displayed but cannot be edited in the application; a PostgreSQL trigger also prevents changing them directly. Different accounts may share the same last four digits, so that column is not unique. Cash balances allow negative values to represent overdrafts.
+The Bank Accounts page reads from the separate `bank_accounts` table and excludes records marked `4010`. Add ordinary bank accounts manually in PostgreSQL, then visit `/accounts/bank` to edit cash balances. The last four digits are displayed but cannot be edited in the application; a PostgreSQL trigger also prevents changing them directly. Different accounts may share the same last four digits, so that column is not unique. Cash balances allow negative values to represent overdrafts.
+
+## 401(k) investment balances
+
+The Account Summary page includes a read-only 401(k) overview for Employee
+Pre-tax, Safe Harbor Company Match, and Employee Roth. Use the separate 401(k)
+Accounts page under Entries (`/accounts/401k`) to update each balance, using
+the same per-account Save workflow as Bank Accounts. They are not included in
+the Bank Accounts total. The PostgreSQL table name is `"401k"` (quoted because it begins with a digit).
+
+The Net Worth chart uses a 280px chart area, approximately 1.9 times the
+Chart.js default canvas height.
 
 ## Project structure additions
 

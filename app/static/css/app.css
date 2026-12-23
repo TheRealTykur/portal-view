@@ -18,3 +18,11 @@ body { background: #f5f6f8; }
 .edit-row td { background: transparent !important; }
 .table th { white-space: nowrap; font-size: .875rem; }
 .table td { font-size: .925rem; }
+
+
+/* Net Worth chart: approximately 1.9x the default Chart.js canvas height. */
+.net-worth-chart-wrap {
+  position: relative;
+  height: 280px;
+  width: 100%;
+}

@@ -30,9 +30,14 @@ account_values AS (
     LEFT JOIN market_prices AS mp ON UPPER(BTRIM(mp.symbol)) = h.symbol
     GROUP BY a.id, a.cash_balance
 ),
+retirement_401k_totals AS (
+    SELECT COALESCE(SUM(cash_balance), 0) AS total
+    FROM "401k"
+),
 investment_totals AS (
     SELECT
-        COALESCE(SUM(cash_balance + holdings_value), 0) AS investment_total,
+        COALESCE(SUM(cash_balance + holdings_value), 0)
+            + (SELECT total FROM retirement_401k_totals) AS investment_total,
         COALESCE(SUM(missing_price_count), 0)::INTEGER AS missing_price_count
     FROM account_values
 ),

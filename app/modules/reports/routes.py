@@ -46,6 +46,18 @@ def summary():
     """Display each account's cash, holdings, and current market value."""
     with get_pool().connection() as connection:
         rows = connection.execute(ACCOUNT_SUMMARY_SQL).fetchall()
+        retirement_rows = connection.execute(
+            """
+            SELECT id, account_name, cash_balance
+            FROM "401k"
+            ORDER BY account_name, id;
+            """
+        ).fetchall()
+
+    retirement_accounts = [
+        {"id": row[0], "name": row[1], "cash_balance": row[2]}
+        for row in retirement_rows
+    ]
 
     accounts_by_id = {}
 
@@ -119,6 +131,7 @@ def summary():
         "reports/account_summary.html",
         title="Account Summary",
         accounts=accounts,
+        retirement_accounts=retirement_accounts,
         navigation=NAVIGATION,
     )
 
