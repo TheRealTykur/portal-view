@@ -13,6 +13,121 @@ from app.services.net_worth import calculate_current_net_worth
 NEW_YORK = ZoneInfo('America/New_York')
 
 
+UTILITY_FIELDS = ("water", "electric", "gas", "internet", "sewer")
+
+
+def build_utility_report(rows, requested_year="all"):
+    """Build filtered chart series and average using complete months only.
+
+    Each row is (bill_month, water, electric, gas, internet, sewer, is_complete).
+    """
+    available_years = sorted({row[0].year for row in rows}, reverse=True)
+    requested_year = str(requested_year or "all").strip().lower()
+    if requested_year == "all":
+        selected_year = "all"
+        filtered_rows = list(rows)
+    else:
+        try:
+            parsed_year = int(requested_year)
+        except (TypeError, ValueError):
+            parsed_year = None
+
+        if parsed_year in available_years:
+            selected_year = parsed_year
+            filtered_rows = [row for row in rows if row[0].year == parsed_year]
+        else:
+            selected_year = "all"
+            filtered_rows = list(rows)
+
+    complete_rows = [row for row in filtered_rows if row[6]]
+    complete_totals = [
+        sum((amount for amount in row[1:6]), Decimal("0"))
+        for row in complete_rows
+    ]
+    average_total = (
+        sum(complete_totals, Decimal("0")) / len(complete_totals)
+        if complete_totals else None
+    )
+
+    # The historical "highest total" is intentionally a composite ceiling:
+    # take each utility's maximum independently, even when the maxima occurred
+    # in different months, then add those five maxima together.
+    column_maxima = {
+        field: max(
+            (row[index + 1] for row in filtered_rows if row[index + 1] is not None),
+            default=None,
+        )
+        for index, field in enumerate(UTILITY_FIELDS)
+    }
+    highest_total = (
+        sum((value for value in column_maxima.values() if value is not None), Decimal("0"))
+        if any(value is not None for value in column_maxima.values())
+        else None
+    )
+
+    latest_row = filtered_rows[-1] if filtered_rows else None
+    latest_total = (
+        sum((amount or Decimal("0") for amount in latest_row[1:6]), Decimal("0"))
+        if latest_row else None
+    )
+    chart_values = {
+        field: [
+            float(row[index + 1]) if row[index + 1] is not None else None
+            for row in filtered_rows
+        ]
+        for index, field in enumerate(UTILITY_FIELDS)
+    }
+    return {
+        "selected_year": selected_year,
+        "available_years": available_years,
+        "chart_labels": [row[0].strftime("%b %Y") for row in filtered_rows],
+        "chart_values": chart_values,
+        "average_total": average_total,
+        "complete_count": len(complete_rows),
+        "column_maxima": column_maxima,
+        "highest_total": highest_total,
+        "latest_month": latest_row[0] if latest_row else None,
+        "latest_total": latest_total,
+        "latest_is_complete": bool(latest_row[6]) if latest_row else False,
+    }
+
+
+@bp.get("/utilities")
+def utilities():
+    """Display complete-month utility averages and the five-series trend chart."""
+    requested_year = (request.args.get("year") or "all").strip().lower()
+
+    with get_pool().connection() as connection:
+        rows = connection.execute(
+            """
+            SELECT bill_month, water, electric, gas, internet, sewer,
+                   (water IS NOT NULL AND electric IS NOT NULL AND gas IS NOT NULL
+                    AND internet IS NOT NULL AND sewer IS NOT NULL) AS is_complete
+            FROM utilities_bills
+            ORDER BY bill_month;
+            """
+        ).fetchall()
+
+    report = build_utility_report(rows, requested_year)
+
+    return render_template(
+        "reports/utilities.html",
+        title="Utilities Report",
+        selected_year=report["selected_year"],
+        available_years=report["available_years"],
+        chart_labels=report["chart_labels"],
+        chart_values=report["chart_values"],
+        average_total=report["average_total"],
+        complete_count=report["complete_count"],
+        highest_total=report["highest_total"],
+        column_maxima=report["column_maxima"],
+        latest_month=report["latest_month"],
+        latest_total=report["latest_total"],
+        latest_is_complete=report["latest_is_complete"],
+        navigation=NAVIGATION,
+    )
+
+
 ACCOUNT_SUMMARY_SQL = """
     SELECT
         a.id,

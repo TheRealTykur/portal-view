@@ -13,6 +13,7 @@ A modular Flask dashboard hosted on the UGREEN NAS and connected to an existing 
 - Transactions page for recording investment purchases, viewing recent entries, and deducting purchase costs from brokerage account cash.
 - Separate market-price updater using the free `yfinance` Python package.
 - Net Worth report with monthly historical snapshots and a current calculated value.
+- Utilities page for monthly water, electric, gas, internet, and sewer bills, with editable history, a combined trend chart, and an average based only on complete months.
 - Separate monthly snapshotter service scheduled for the 13th at 11:59 PM Eastern.
 - Market prices are cached in PostgreSQL; the dashboard does not call Yahoo Finance on every page load.
 
@@ -29,8 +30,9 @@ The application expects these tables to exist before use:
 - `debts`
 - `debt_payments`
 - `net_worth_history`
+- `utilities_bills`
 
-The application does not create or migrate database tables. Create the tables using the SQL schema documented separately. For an existing database that currently has the manually maintained `"401k"` table, run `migrations/002_create_401k_holdings.sql` once before deploying this version. It renames that table to `"401k_legacy_balances"` to preserve its data, then creates the holdings snapshot tables. The older `001_create_401k_and_move_4010.sql` migration is only needed for installations that have not yet moved `4010` bank-account rows into the old `"401k"` table. Then run migration 002. 
+The application does not create or migrate database tables. Create the tables using the SQL schema documented separately. For an existing database, run `migrations/003_create_utilities_bills.sql` once before deploying this version. For an existing database that currently has the manually maintained `"401k"` table, run `migrations/002_create_401k_holdings.sql` once before deploying this version. It renames that table to `"401k_legacy_balances"` to preserve its data, then creates the holdings snapshot tables. The older `001_create_401k_and_move_4010.sql` migration is only needed for installations that have not yet moved `4010` bank-account rows into the old `"401k"` table. Then run migration 002. 
 
 The `market_prices` table must have a unique `symbol` and the columns `current_price`, `currency_code`, and `price_updated_at`. The updater inserts a placeholder row with a zero price for any ticker found in `transactions` but missing from `market_prices`. A successful Yahoo Finance response replaces that placeholder.
 
@@ -66,7 +68,7 @@ The Compose configuration defines three services:
 
 All three services use the same image and `.env` configuration. Update/redeploy the existing project in the UGREEN Docker interface using the updated project files and Compose configuration. All three services should be running. Each background service writes its activity and errors to its own container logs.
 
-Open the dashboard at `http://NAS_IP:5000`. The Bank Accounts page is available under Entries at `/accounts/bank`. The 401(k) Holdings page is available under Entries at `/accounts/401k`. The Transactions page is available under Entries at `/transactions/`.
+Open the dashboard at `http://NAS_IP:5000`. The Bank Accounts page is available under Entries at `/accounts/bank`. The 401(k) Holdings page is available under Entries at `/accounts/401k`. The Transactions page is available under Entries at `/transactions/`. The Utilities page is available under Entries at `/utilities/`. The unused Brokerage Accounts navigation item is hidden; its existing database objects and code are retained.
 
 ## Price and account-value behavior
 
@@ -181,3 +183,11 @@ A snapshot is skipped if any investment holding is missing a usable current
 market price. The service checks every 15 seconds and uses the date as the
 primary key to prevent duplicate snapshots. Historical data begins
 accumulating after deployment.
+
+## Utilities
+
+The Utilities page stores one row per calendar month in `utilities_bills`. The `bill_month` value is the first day of the represented month and is unique, preventing duplicate month entries. When adding a new row, the user selects a month and the application applies the current Eastern calendar year. When editing an older row, its year is retained while the month can be changed. Individual utility amounts may be left blank while a month is being completed; at least one amount is required to save.
+
+The monthly total is calculated from the amounts present in that row. The Average monthly total metric includes only complete rows where water, electric, gas, internet, and sewer are all populated. The combined line chart plots each utility as a separate series across all recorded months.
+
+Run `migrations/003_create_utilities_bills.sql` once against the PostgreSQL database before deploying the Utilities page.

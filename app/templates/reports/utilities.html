@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+
+{% block title %}Utilities Report | Finance Dashboard{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+  <div>
+    <a href="{{ url_for('home') }}" class="text-decoration-none">← Dashboard</a>
+    <h1 class="h2 mt-3 mb-1">Utilities Report</h1>
+    <p class="text-secondary mb-0">Average monthly household utility expenses and trends.</p>
+  </div>
+  <a href="{{ url_for('utilities.index') }}" class="btn btn-outline-secondary btn-sm">Manage utility bills</a>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-12 col-md-4"><section class="card shadow-sm h-100"><div class="card-body">
+    <div class="small text-secondary mb-1">Latest monthly total</div>
+    {% if latest_total is not none %}<div class="fs-3 fw-semibold">${{ "{:,.2f}".format(latest_total) }}</div>
+      <div class="small text-secondary">{{ latest_month.strftime('%B %Y') }}{% if not latest_is_complete %} · Partial entry{% endif %}</div>
+    {% else %}<div class="fs-4 fw-semibold">—</div><div class="small text-secondary">No entries in this period</div>{% endif %}
+  </div></section></div>
+  <div class="col-12 col-md-4"><section class="card shadow-sm h-100"><div class="card-body">
+    <div class="small text-secondary mb-1">Average monthly total</div>
+    {% if average_total is not none %}<div class="fs-3 fw-semibold">${{ "{:,.2f}".format(average_total) }}</div>
+      <div class="small text-secondary">Based on {{ complete_count }} complete month{% if complete_count != 1 %}s{% endif %}</div>
+    {% else %}<div class="fs-4 fw-semibold">—</div><div class="small text-secondary">No complete months in this period</div>{% endif %}
+  </div></section></div>
+  <div class="col-12 col-md-4"><section class="card shadow-sm h-100"><div class="card-body">
+    <div class="small text-secondary mb-1">Highest monthly total</div>
+    {% if highest_total is not none %}<div class="fs-3 fw-semibold">${{ "{:,.2f}".format(highest_total) }}</div>
+      <div class="small text-secondary">Sum of each utility's individual maximum</div>
+    {% else %}<div class="fs-4 fw-semibold">—</div><div class="small text-secondary">No utility amounts in this period</div>{% endif %}
+  </div></section></div>
+</div>
+
+<section class="card shadow-sm">
+  <div class="card-body">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
+      <div>
+        <h2 class="h5 mb-1">Monthly utility trends</h2>
+        <p class="small text-secondary mb-0">Water, electric, gas, internet, and sewer costs over time.</p>
+      </div>
+      <form method="get" action="{{ url_for('reports.utilities') }}" class="utilities-chart-filter">
+        <label for="utilities-report-year" class="form-label mb-1">Year</label>
+        <select id="utilities-report-year" name="year" class="form-select" onchange="this.form.submit()">
+          <option value="all" {% if selected_year == 'all' %}selected{% endif %}>All Years</option>
+          {% for year in available_years %}
+          <option value="{{ year }}" {% if selected_year == year %}selected{% endif %}>{{ year }}</option>
+          {% endfor %}
+        </select>
+      </form>
+    </div>
+    {% if chart_labels %}
+      <div class="utilities-chart-wrap"><canvas id="utilitiesReportChart" aria-label="Line chart of monthly utility costs" role="img"></canvas></div>
+    {% else %}
+      <div class="text-center py-4"><p class="text-secondary mb-0">Add your first month of bills to start the chart.</p></div>
+    {% endif %}
+  </div>
+</section>
+
+{% if chart_labels %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+  const labels = {{ chart_labels|tojson }};
+  const values = {{ chart_values|tojson }};
+  const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const datasets = [
+    { key: "water", label: "Water" }, { key: "electric", label: "Electric" },
+    { key: "gas", label: "Gas" }, { key: "internet", label: "Internet" },
+    { key: "sewer", label: "Sewer" }
+  ].map(item => ({
+    label: item.label, data: values[item.key], tension: 0.25, spanGaps: false,
+    pointRadius: 3, pointHoverRadius: 5, borderWidth: 2
+  }));
+  new Chart(document.getElementById("utilitiesReportChart"), {
+    type: "line", data: { labels, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },
+      plugins: { tooltip: { callbacks: { label: context => `${context.dataset.label}: ${money.format(context.parsed.y)}` } } },
+      scales: {
+        x: { title: { display: true, text: "Month" }, grid: { display: false } },
+        y: { beginAtZero: true, title: { display: true, text: "Amount (USD)" }, ticks: { callback: value => money.format(value) } }
+      }
+    }
+  });
+</script>
+{% endif %}
+{% endblock %}

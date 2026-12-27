@@ -26,3 +26,51 @@ body { background: #f5f6f8; }
   height: 280px;
   width: 100%;
 }
+
+
+/* Utilities chart and historical bill table. */
+.utilities-chart-wrap { position: relative; height: 340px; width: 100%; }
+.utilities-table { min-width: 1050px; }
+
+
+/* Utilities add form: give the month selector and bill inputs usable widths. */
+.utilities-entry-grid {
+  display: grid;
+  grid-template-columns: minmax(210px, 1.5fr) repeat(5, minmax(125px, 1fr)) minmax(150px, 1.15fr);
+  gap: 1rem;
+  align-items: end;
+}
+
+.utilities-entry-grid > div { min-width: 0; }
+.utilities-entry-grid .form-select,
+.utilities-entry-grid .form-control,
+.utilities-entry-grid .input-group-text,
+.utilities-entry-grid .btn {
+  min-height: 44px;
+}
+
+.utilities-entry-grid .form-control { min-width: 0; }
+.utilities-entry-grid .form-label { margin-bottom: .45rem; }
+.utilities-entry-grid .form-text { line-height: 1.35; }
+
+@media (max-width: 1199.98px) {
+  .utilities-entry-grid {
+    grid-template-columns: repeat(3, minmax(145px, 1fr));
+  }
+  .utilities-entry-month { grid-column: span 1; }
+  .utilities-entry-submit { align-self: end; }
+}
+
+@media (max-width: 575.98px) {
+  .utilities-entry-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .85rem;
+  }
+  .utilities-entry-month,
+  .utilities-entry-submit { grid-column: 1 / -1; }
+}
+
+
+/* Utilities chart year selector. */
+.utilities-chart-filter { min-width: 160px; }
+.utilities-chart-filter .form-select { min-height: 40px; }

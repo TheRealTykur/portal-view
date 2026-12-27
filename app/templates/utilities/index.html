@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+
+{% block title %}Utilities | Finance Dashboard{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+  <div>
+    <a href="{{ url_for('home') }}" class="text-decoration-none">← Dashboard</a>
+    <h1 class="h2 mt-3 mb-1">Utilities</h1>
+    <p class="text-secondary mb-0">Monthly household utility expenses.</p>
+  </div>
+</div>
+
+<section class="card shadow-sm mb-4">
+  <div class="card-body">
+    <h2 class="h5 mb-3">Add monthly bills</h2>
+    <form method="post" action="{{ url_for('utilities.create') }}">
+      <div class="utilities-entry-grid">
+        <div class="utilities-entry-month">
+          <label for="new-month" class="form-label">Month</label>
+          <select id="new-month" name="month" class="form-select" required>
+            {% for month_number, month_name in months %}
+            <option value="{{ month_number }}" {% if month_number == current_month %}selected{% endif %}>{{ month_name }} {{ current_year }}</option>
+            {% endfor %}
+          </select>
+          <div class="form-text">Year is automatically set to {{ current_year }}.</div>
+        </div>
+        {% for field, label in [('water','Water'),('electric','Electric'),('gas','Gas'),('internet','Internet'),('sewer','Sewer')] %}
+        <div class="utilities-entry-amount">
+          <label for="new-{{ field }}" class="form-label">{{ label }}</label>
+          <div class="input-group">
+            <span class="input-group-text">$</span>
+            <input id="new-{{ field }}" name="{{ field }}" type="number" min="0" step="0.01" class="form-control" placeholder="0.00">
+          </div>
+        </div>
+        {% endfor %}
+        <div class="utilities-entry-submit">
+          <button type="submit" class="btn btn-primary w-100">Add month</button>
+        </div>
+      </div>
+      <p class="small text-secondary mt-2 mb-0">You can save a partial month and fill in the remaining bills later. View averages and trends in Reports → Utilities Report.</p>
+    </form>
+  </div>
+</section>
+
+<section class="card shadow-sm">
+  <div class="card-body">
+    <h2 class="h5 mb-3">Monthly bill history</h2>
+    {% if rows %}
+    <div class="table-responsive">
+      <table class="table table-hover align-middle utilities-table mb-0">
+        <thead><tr><th>Month</th><th class="text-end">Water</th><th class="text-end">Electric</th><th class="text-end">Gas</th><th class="text-end">Internet</th><th class="text-end">Sewer</th><th class="text-end">Total</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+        {% for row in rows %}
+          <tr>
+            <th scope="row">{{ row[1].strftime('%B %Y') }}</th>
+            {% for amount in row[2:7] %}<td class="text-end money">{% if amount is not none %}${{ "{:,.2f}".format(amount) }}{% else %}<span class="text-secondary">—</span>{% endif %}</td>{% endfor %}
+            <td class="text-end money fw-semibold">${{ "{:,.2f}".format(row[7]) }}</td>
+            <td>{% if row[8] %}<span class="badge text-bg-success">Complete</span>{% else %}<span class="badge text-bg-secondary">Partial</span>{% endif %}</td>
+            <td class="text-end"><button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#edit-{{ row[0] }}" aria-expanded="false">Edit</button></td>
+          </tr>
+          <tr class="collapse" id="edit-{{ row[0] }}"><td colspan="9" class="bg-light">
+            <form method="post" action="{{ url_for('utilities.update', bill_id=row[0]) }}" class="p-2">
+              <div class="row g-3 align-items-end">
+                <div class="col-12 col-sm-6 col-lg-2"><label class="form-label" for="edit-month-{{ row[0] }}">Month ({{ row[1].year }})</label>
+                  <select id="edit-month-{{ row[0] }}" name="month" class="form-select" required>{% for month_number, month_name in months %}<option value="{{ month_number }}" {% if month_number == row[1].month %}selected{% endif %}>{{ month_name }}</option>{% endfor %}</select>
+                </div>
+                {% for field, label, amount in [('water','Water',row[2]),('electric','Electric',row[3]),('gas','Gas',row[4]),('internet','Internet',row[5]),('sewer','Sewer',row[6])] %}
+                <div class="col-6 col-sm-4 col-lg-1"><label class="form-label" for="edit-{{ field }}-{{ row[0] }}">{{ label }}</label><div class="input-group"><span class="input-group-text">$</span><input id="edit-{{ field }}-{{ row[0] }}" name="{{ field }}" type="number" min="0" step="0.01" class="form-control" value="{% if amount is not none %}{{ '%.2f'|format(amount) }}{% endif %}"></div></div>
+                {% endfor %}
+                <div class="col-12 col-lg-2"><button type="submit" class="btn btn-primary w-100">Save changes</button></div>
+              </div>
+              <div class="form-text mt-2">The original year ({{ row[1].year }}) is retained when changing the month.</div>
+            </form>
+          </td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <p class="text-secondary mb-0">No utility bills have been entered yet.</p>
+    {% endif %}
+  </div>
+</section>
+
+{% endblock %}
