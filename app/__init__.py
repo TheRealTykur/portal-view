@@ -31,10 +31,16 @@ def create_app(config_class=Config):
 
     @app.get("/")
     def home():
-        return render_template(
-            "home.html",
-            navigation=NAVIGATION
-        )
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        from app.core.database import get_pool
+        from app.modules.reports.dashboard import build_dashboard
+
+        with get_pool().connection() as connection:
+            dashboard = build_dashboard(
+                connection, datetime.now(ZoneInfo("America/New_York")).date()
+            )
+        return render_template("home.html", navigation=NAVIGATION, **dashboard)
 
     @app.get("/health")
     def health():

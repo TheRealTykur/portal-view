@@ -1,31 +1,91 @@
 {% extends "base.html" %}
-{% block title %}Home | Finance Dashboard{% endblock %}
+{% block title %}Overall Financial Report | Finance Dashboard{% endblock %}
 {% block content %}
-<div class="mb-4">
-  <h1 class="h2">Finance Dashboard</h1>
-  <p class="text-secondary">Manage accounts, transactions, and financial reports.</p>
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
+  <div>
+    <h1 class="h2 mb-1">Overall Financial Report</h1>
+    <p class="text-secondary mb-0">Your current financial position as of {{ today.strftime('%B %d, %Y') }}.</p>
+  </div>
+  <a href="{{ url_for('health') }}" class="btn btn-outline-secondary btn-sm">Application health</a>
 </div>
-{% for group in navigation %}
-  {% set enabled_items = group['items']|selectattr('enabled')|list %}
-  {% if enabled_items %}
-  <section class="mb-4">
-    <h2 class="h5 mb-3">{{ group.name }}</h2>
-    <div class="row g-3">
-      {% for item in enabled_items %}
-      <div class="col-12 col-sm-6 col-lg-4">
-        <a class="card tile-card h-100 text-decoration-none" href="{{ url_for(item.endpoint) }}">
-          <div class="card-body">
-            <h3 class="h5 card-title">{{ item.label }}</h3>
-            <span class="text-secondary">Open {{ item.label|lower }} →</span>
-          </div>
-        </a>
+
+<div class="row g-3 mb-4">
+  <div class="col-12 col-md-6 col-xl-4">
+    <section class="card shadow-sm h-100"><div class="card-body">
+      <div class="small text-secondary mb-1">Net Worth</div>
+      {% if current.net_worth is not none %}<div class="fs-3 fw-semibold">${{ '{:,.2f}'.format(current.net_worth) }}</div>
+      {% else %}<div class="fs-5 fw-semibold text-warning">Incomplete</div><div class="small text-secondary">{{ current.missing_price_count }} investment holding price(s) unavailable.</div>{% endif %}
+    </div></section>
+  </div>
+  <div class="col-12 col-md-6 col-xl-4">
+    <section class="card shadow-sm h-100"><div class="card-body">
+      <div class="small text-secondary mb-1">Net Worth MoM</div>
+      {% if mom_change is not none %}<div class="fs-3 fw-semibold">{{ '+' if mom_change >= 0 else '-' }}${{ '{:,.2f}'.format(mom_change|abs) }}</div><div class="small text-secondary">{% if mom_percent is not none %}{{ '{:+.2f}'.format(mom_percent) }}%{% endif %} vs. latest prior-month snapshot</div>
+      {% else %}<div class="fs-5 fw-semibold text-secondary">Not available</div><div class="small text-secondary">Prior-month snapshot not available.</div>{% endif %}
+    </div></section>
+  </div>
+  <div class="col-12 col-md-6 col-xl-4">
+    <section class="card shadow-sm h-100"><div class="card-body">
+      <div class="small text-secondary mb-1">Net Worth YoY</div>
+      {% if yoy_change is not none %}<div class="fs-3 fw-semibold">{{ '+' if yoy_change >= 0 else '-' }}${{ '{:,.2f}'.format(yoy_change|abs) }}</div><div class="small text-secondary">{% if yoy_percent is not none %}{{ '{:+.2f}'.format(yoy_percent) }}%{% endif %} vs. snapshot from at least 12 months ago</div>
+      {% else %}<div class="fs-5 fw-semibold text-secondary">Not available</div><div class="small text-secondary">Prior-year snapshot not available.</div>{% endif %}
+    </div></section>
+  </div>
+  <div class="col-12 col-md-6 col-xl-3">
+    <section class="card shadow-sm h-100"><div class="card-body"><div class="small text-secondary mb-1">Bank Accounts</div><div class="fs-4 fw-semibold">${{ '{:,.2f}'.format(bank_total) }}</div></div></section>
+  </div>
+  <div class="col-12 col-md-6 col-xl-3">
+    <section class="card shadow-sm h-100"><div class="card-body"><div class="small text-secondary mb-1">Total Invested</div><div class="fs-4 fw-semibold">${{ '{:,.2f}'.format(total_invested) }}</div>{% if missing_stock_prices %}<div class="small text-warning">{{ missing_stock_prices }} holding price(s) unavailable; total is partial.</div>{% else %}<div class="small text-secondary">Current value of held stock positions</div>{% endif %}</div></section>
+  </div>
+  <div class="col-12 col-md-6 col-xl-3">
+    <section class="card shadow-sm h-100"><div class="card-body"><div class="small text-secondary mb-1">Total Debt</div><div class="fs-4 fw-semibold">${{ '{:,.2f}'.format(current.debt_total) }}</div></div></section>
+  </div>
+  <div class="col-12 col-md-6 col-xl-3">
+    <section class="card shadow-sm h-100"><div class="card-body"><div class="small text-secondary mb-1">Average Monthly Utilities</div>{% if utility_average is not none %}<div class="fs-4 fw-semibold">${{ '{:,.2f}'.format(utility_average) }}</div>{% else %}<div class="fs-5 fw-semibold text-secondary">Not available</div>{% endif %}</div></section>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-12 col-xl-7">
+    <section class="card shadow-sm h-100">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3"><div><h2 class="h5 mb-1">Stock Holdings</h2><p class="small text-secondary mb-0">Consolidated across investment accounts.</p></div><a class="small" href="{{ url_for('reports.summary') }}">Account summary</a></div>
+        {% if stock_holdings %}
+        <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+          <thead class="table-light"><tr><th>Ticker</th><th class="text-end">Shares Held</th><th class="text-end">Current Price</th></tr></thead>
+          <tbody>{% for holding in stock_holdings %}<tr><td class="fw-semibold">{{ holding.symbol }}</td><td class="text-end">{{ '{:,.4f}'.format(holding.shares) }}</td><td class="text-end">{% if holding.price is not none %}${{ '{:,.2f}'.format(holding.price) }}{% else %}<span class="text-warning">Unavailable</span>{% endif %}</td></tr>{% endfor %}</tbody>
+        </table></div>
+        {% else %}<p class="text-secondary mb-0">No stock holdings recorded yet.</p>{% endif %}
       </div>
-      {% endfor %}
-    </div>
-  </section>
-  {% endif %}
-{% endfor %}
-<div class="mt-4">
-  <a href="{{ url_for('health') }}" class="btn btn-outline-secondary btn-sm">Check application / database health</a>
+    </section>
+  </div>
+  <div class="col-12 col-xl-5">
+    <section class="card shadow-sm h-100"><div class="card-body">
+      <div class="mb-3"><h2 class="h5 mb-1">Monthly Outflow</h2><p class="small text-secondary mb-0">Planned monthly expenses from your Budget report.</p></div>
+      {% if outflow %}<div class="small text-secondary mb-2">Total planned monthly outflow: <strong class="text-body">${{ '{:,.2f}'.format(outflow_total) }}</strong></div><div style="height:300px; position:relative"><canvas id="budgetOutflowChart" aria-label="Pie chart of planned monthly budget expenses by category" role="img"></canvas></div>
+      {% else %}<p class="text-secondary mb-0">No active expense categories with a positive monthly amount.</p>{% endif %}
+      <a href="{{ url_for('budget.index') }}" class="small d-inline-block mt-3">View Budget report</a>
+    </div></section>
+  </div>
 </div>
+
+{% if outflow %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+  const budgetLabels = {{ outflow|map(attribute='name')|list|tojson }};
+  const budgetValues = {{ outflow|map(attribute='amount')|list|tojson }};
+  const budgetCurrency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+  new Chart(document.getElementById('budgetOutflowChart'), {
+    type: 'pie',
+    data: { labels: budgetLabels, datasets: [{ data: budgetValues, borderWidth: 1 }] },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'bottom' },
+        tooltip: { callbacks: { label: context => `${context.label}: ${budgetCurrency.format(context.parsed)} (${(context.parsed / {{ outflow_total }} * 100).toFixed(1)}%)` } }
+      }
+    }
+  });
+</script>
+{% endif %}
 {% endblock %}
