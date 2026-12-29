@@ -20,14 +20,14 @@
   <div class="col-12 col-md-6 col-xl-4">
     <section class="card shadow-sm h-100"><div class="card-body">
       <div class="small text-secondary mb-1">Net Worth MoM</div>
-      {% if mom_change is not none %}<div class="fs-3 fw-semibold">{{ '+' if mom_change >= 0 else '-' }}${{ '{:,.2f}'.format(mom_change|abs) }}</div><div class="small text-secondary">{% if mom_percent is not none %}{{ '{:+.2f}'.format(mom_percent) }}%{% endif %} vs. latest prior-month snapshot</div>
+      {% if mom_change is not none %}<div class="fs-3 fw-semibold">{{ '+' if mom_change >= 0 else '-' }}${{ '{:,.2f}'.format(mom_change|abs) }}</div><div class="small text-secondary">{% if mom_percent is not none %}{{ '{:+.2f}'.format(mom_percent) }}%{% endif %} vs. latest saved net-worth snapshot</div>
       {% else %}<div class="fs-5 fw-semibold text-secondary">Not available</div><div class="small text-secondary">Prior-month snapshot not available.</div>{% endif %}
     </div></section>
   </div>
   <div class="col-12 col-md-6 col-xl-4">
     <section class="card shadow-sm h-100"><div class="card-body">
       <div class="small text-secondary mb-1">Net Worth YoY</div>
-      {% if yoy_change is not none %}<div class="fs-3 fw-semibold">{{ '+' if yoy_change >= 0 else '-' }}${{ '{:,.2f}'.format(yoy_change|abs) }}</div><div class="small text-secondary">{% if yoy_percent is not none %}{{ '{:+.2f}'.format(yoy_percent) }}%{% endif %} vs. snapshot from at least 12 months ago</div>
+      {% if yoy_change is not none %}<div class="fs-3 fw-semibold">{{ '+' if yoy_change >= 0 else '-' }}${{ '{:,.2f}'.format(yoy_change|abs) }}</div><div class="small text-secondary">{% if yoy_percent is not none %}{{ '{:+.2f}'.format(yoy_percent) }}%{% endif %} vs. same month last year</div>
       {% else %}<div class="fs-5 fw-semibold text-secondary">Not available</div><div class="small text-secondary">Prior-year snapshot not available.</div>{% endif %}
     </div></section>
   </div>
@@ -46,23 +46,23 @@
 </div>
 
 <div class="row g-4">
-  <div class="col-12 col-xl-7">
+  <div class="col-12 col-xl-4">
     <section class="card shadow-sm h-100">
       <div class="card-body">
         <div class="d-flex justify-content-between align-items-center mb-3"><div><h2 class="h5 mb-1">Stock Holdings</h2><p class="small text-secondary mb-0">Consolidated across investment accounts.</p></div><a class="small" href="{{ url_for('reports.summary') }}">Account summary</a></div>
         {% if stock_holdings %}
-        <div class="table-responsive"><table class="table table-hover align-middle mb-0">
-          <thead class="table-light"><tr><th>Ticker</th><th class="text-end">Shares Held</th><th class="text-end">Current Price</th></tr></thead>
-          <tbody>{% for holding in stock_holdings %}<tr><td class="fw-semibold">{{ holding.symbol }}</td><td class="text-end">{{ '{:,.4f}'.format(holding.shares) }}</td><td class="text-end">{% if holding.price is not none %}${{ '{:,.2f}'.format(holding.price) }}{% else %}<span class="text-warning">Unavailable</span>{% endif %}</td></tr>{% endfor %}</tbody>
+        <div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0 small">
+          <thead class="table-light"><tr><th class="px-2">Ticker</th><th class="text-end px-2">Shares</th><th class="text-end px-2">Price</th></tr></thead>
+          <tbody>{% for holding in stock_holdings %}<tr><td class="fw-semibold px-2">{{ holding.symbol }}</td><td class="text-end px-2 text-nowrap">{{ '{:,.4f}'.format(holding.shares) }}</td><td class="text-end px-2 text-nowrap">{% if holding.price is not none %}${{ '{:,.2f}'.format(holding.price) }}{% else %}<span class="text-warning">Unavailable</span>{% endif %}</td></tr>{% endfor %}</tbody>
         </table></div>
         {% else %}<p class="text-secondary mb-0">No stock holdings recorded yet.</p>{% endif %}
       </div>
     </section>
   </div>
-  <div class="col-12 col-xl-5">
+  <div class="col-12 col-xl-8">
     <section class="card shadow-sm h-100"><div class="card-body">
       <div class="mb-3"><h2 class="h5 mb-1">Monthly Outflow</h2><p class="small text-secondary mb-0">Planned monthly expenses from your Budget report.</p></div>
-      {% if outflow %}<div class="small text-secondary mb-2">Total planned monthly outflow: <strong class="text-body">${{ '{:,.2f}'.format(outflow_total) }}</strong></div><div style="height:300px; position:relative"><canvas id="budgetOutflowChart" aria-label="Pie chart of planned monthly budget expenses by category" role="img"></canvas></div>
+      {% if outflow %}<div class="small text-secondary mb-2">Total planned monthly outflow: <strong class="text-body">${{ '{:,.2f}'.format(outflow_total) }}</strong></div><div style="height:360px; position:relative"><canvas id="budgetOutflowChart" aria-label="Pie chart of planned monthly budget expenses by category" role="img"></canvas></div>
       {% else %}<p class="text-secondary mb-0">No active expense categories with a positive monthly amount.</p>{% endif %}
       <a href="{{ url_for('budget.index') }}" class="small d-inline-block mt-3">View Budget report</a>
     </div></section>
@@ -75,9 +75,22 @@
   const budgetLabels = {{ outflow|map(attribute='name')|list|tojson }};
   const budgetValues = {{ outflow|map(attribute='amount')|list|tojson }};
   const budgetCurrency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+  // Golden-angle hue spacing keeps neighboring categories visually distinct
+  // and avoids the short repeating palette used by Chart.js defaults.
+  const budgetColors = budgetLabels.map((_, index) =>
+    `hsl(${(index * 137.508) % 360} 68% 52%)`
+  );
   new Chart(document.getElementById('budgetOutflowChart'), {
     type: 'pie',
-    data: { labels: budgetLabels, datasets: [{ data: budgetValues, borderWidth: 1 }] },
+    data: {
+      labels: budgetLabels,
+      datasets: [{
+        data: budgetValues,
+        backgroundColor: budgetColors,
+        borderColor: '#ffffff',
+        borderWidth: 2
+      }]
+    },
     options: {
       responsive: true, maintainAspectRatio: false,
       plugins: {

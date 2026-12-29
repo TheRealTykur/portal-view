@@ -10,36 +10,48 @@ NEW_YORK = ZoneInfo("America/New_York")
 ZERO = Decimal("0.00")
 
 
+def calculate_net_worth_change(current_net_worth, comparison_value):
+    """Return dollar and percentage change, handling negative baselines."""
+    if current_net_worth is None or comparison_value is None:
+        return None, None
+
+    change = current_net_worth - comparison_value
+    percentage = (
+        change / abs(comparison_value) * Decimal("100")
+        if comparison_value != ZERO else None
+    )
+    return change, percentage
+
+
 def build_dashboard(connection, today=None):
     today = today or datetime.now(NEW_YORK).date()
     current = calculate_current_net_worth(connection)
 
-    # Compare the live net worth against the most recent monthly snapshot
-    # available before the current month, and the latest snapshot at least
-    # twelve months old. Missing history is shown as unavailable, not zero.
+    # MoM compares the live calculation with the latest saved snapshot.
+    # YoY compares the live calculation with the saved snapshot from the
+    # same calendar month in the prior year (for example, Dec 2026 vs Dec 2025).
+    # Missing history is shown as unavailable, not zero.
     comparison_rows = connection.execute(
         """
         SELECT
           (SELECT net_worth FROM net_worth_history
-           WHERE record_date < date_trunc('month', %s::date)::date
+           WHERE record_date <= %s::date
            ORDER BY record_date DESC LIMIT 1) AS previous_month,
           (SELECT net_worth FROM net_worth_history
-           WHERE record_date <= (%s::date - INTERVAL '1 year')::date
+           WHERE EXTRACT(YEAR FROM record_date) = EXTRACT(YEAR FROM %s::date) - 1
+             AND EXTRACT(MONTH FROM record_date) = EXTRACT(MONTH FROM %s::date)
            ORDER BY record_date DESC LIMIT 1) AS previous_year;
         """,
-        (today, today),
+        (today, today, today),
     ).fetchone()
     previous_month, previous_year = comparison_rows
 
-    def change_from(value):
-        if current["net_worth"] is None or value is None:
-            return None, None
-        change = current["net_worth"] - value
-        percentage = (change / value * Decimal("100")) if value else None
-        return change, percentage
-
-    mom_change, mom_percent = change_from(previous_month)
-    yoy_change, yoy_percent = change_from(previous_year)
+    mom_change, mom_percent = calculate_net_worth_change(
+        current["net_worth"], previous_month
+    )
+    yoy_change, yoy_percent = calculate_net_worth_change(
+        current["net_worth"], previous_year
+    )
 
     holdings_rows = connection.execute(
         """
