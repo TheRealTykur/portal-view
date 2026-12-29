@@ -20,10 +20,10 @@ body { background: #f5f6f8; }
 .table td { font-size: .925rem; }
 
 
-/* Net Worth chart: approximately 1.9x the default Chart.js canvas height. */
+/* Net Worth chart */
 .net-worth-chart-wrap {
   position: relative;
-  height: 280px;
+  height: 400px;
   width: 100%;
 }
 
