@@ -7,6 +7,7 @@ NAVIGATION = [
             {"label": "Account Summary", "endpoint": "reports.summary", "enabled": True},
             {"label": "Net Worth", "endpoint": "reports.net_worth", "enabled": True},
             {"label": "Utilities Report", "endpoint": "reports.utilities", "enabled": True},
+            {"label": "Budget", "endpoint": "budget.index", "enabled": True},
         ],
     },
     {

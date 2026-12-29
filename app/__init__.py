@@ -11,6 +11,7 @@ from app.modules.reports import bp as reports_bp
 from app.modules.debts import bp as debts_bp
 from app.modules.debt_payments import bp as debt_payments_bp
 from app.modules.utilities import bp as utilities_bp
+from app.modules.budget import bp as budget_bp
 
 
 def create_app(config_class=Config):
@@ -26,6 +27,7 @@ def create_app(config_class=Config):
     app.register_blueprint(debts_bp)
     app.register_blueprint(debt_payments_bp)
     app.register_blueprint(utilities_bp)
+    app.register_blueprint(budget_bp)
 
     @app.get("/")
     def home():

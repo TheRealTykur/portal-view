@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Budget | Finance Dashboard{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div><h1 class="h3 mb-1">Budget</h1><p class="text-muted mb-0">Planned cash flow based on each category's stored amount and frequency.</p></div>
+  <button class="btn btn-primary" data-bs-toggle="collapse" data-bs-target="#addBudgetCategory">Add category</button>
+</div>
+<div class="collapse mb-4" id="addBudgetCategory">
+  <div class="card card-body">
+    <form method="post" action="{{ url_for('budget.create') }}" class="row g-3 align-items-end">
+      <div class="col-md-3"><label class="form-label" for="new-name">Category</label><input class="form-control" id="new-name" name="name" maxlength="100" required></div>
+      <div class="col-md-2"><label class="form-label" for="new-type">Type</label><select class="form-select" id="new-type" name="category_type" required><option value="expense">Expense</option><option value="income">Income</option></select></div>
+      <div class="col-md-2"><label class="form-label" for="new-amount">Amount</label><input class="form-control" id="new-amount" name="amount" type="number" min="0" step="0.01" required></div>
+      <div class="col-md-2"><label class="form-label" for="new-frequency">Frequency</label><select class="form-select" id="new-frequency" name="frequency">{% for frequency in frequencies %}<option>{{ frequency }}</option>{% endfor %}</select></div>
+      <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Save category</button></div>
+    </form>
+  </div>
+</div>
+<div class="table-responsive">
+<table class="table table-bordered table-hover align-middle budget-table">
+  <thead class="table-light"><tr><th>Category</th><th class="text-end">Daily</th><th class="text-end">Weekly</th><th class="text-end">Bi-Weekly</th><th class="text-end">Monthly</th><th class="text-end">Yearly</th><th>Status</th><th>Actions</th></tr></thead>
+  <tbody>
+  {% for category in categories %}
+    <tr class="{{ 'table-success' if category.category_type == 'income' else 'table-danger' }} {{ 'opacity-50' if not category.is_active else '' }}">
+      <td><strong>{{ category.name }}</strong><div class="small text-muted">{{ category.category_type|title }} · {{ '$%.2f'|format(category.amount) }} / {{ category.frequency }}</div></td>
+      {% for key in ['daily','weekly','biweekly','monthly','yearly'] %}
+      <td class="text-end text-nowrap">{{ '-' if category.category_type == 'expense' else '' }}${{ '%.2f'|format(category['values'][key]) }}</td>
+      {% endfor %}
+      <td>{{ 'Active' if category.is_active else 'Inactive' }}</td>
+      <td class="text-nowrap"><button class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#edit-{{ category.id }}">Edit</button>
+        <form class="d-inline" method="post" action="{{ url_for('budget.toggle', category_id=category.id) }}"><button class="btn btn-sm btn-outline-secondary" type="submit">{{ 'Deactivate' if category.is_active else 'Activate' }}</button></form></td>
+    </tr>
+    <tr class="collapse" id="edit-{{ category.id }}"><td colspan="8"><form method="post" action="{{ url_for('budget.update', category_id=category.id) }}" class="row g-2 align-items-end">
+      <div class="col-md-3"><label class="form-label">Category</label><input class="form-control" name="name" value="{{ category.name }}" maxlength="100" required></div>
+      <div class="col-md-2"><label class="form-label">Type</label><select class="form-select" name="category_type"><option value="income" {{ 'selected' if category.category_type == 'income' }}>Income</option><option value="expense" {{ 'selected' if category.category_type == 'expense' }}>Expense</option></select></div>
+      <div class="col-md-2"><label class="form-label">Amount</label><input class="form-control" name="amount" type="number" min="0" step="0.01" value="{{ '%.2f'|format(category.amount) }}" required></div>
+      <div class="col-md-2"><label class="form-label">Frequency</label><select class="form-select" name="frequency">{% for frequency in frequencies %}<option {{ 'selected' if category.frequency == frequency }}>{{ frequency }}</option>{% endfor %}</select></div>
+      <div class="col-md-1"><label class="form-label">Order</label><input class="form-control" name="sort_order" type="number" min="0" value="{{ category.sort_order }}"></div>
+      <div class="col-md-2"><button class="btn btn-primary w-100">Save changes</button></div>
+    </form></td></tr>
+  {% endfor %}
+  {% if not categories %}<tr><td colspan="8" class="text-center text-muted py-4">No budget categories yet. Add your first category above.</td></tr>{% endif %}
+  </tbody>
+  <tfoot class="table-light">
+    {% for label, values, css in [('Total Income', income_totals, 'table-success'), ('Total Expenses', expense_totals, 'table-danger'), ('Left Over', totals, 'table-success')] %}
+    <tr class="{{ css }}"><th>{{ label }}</th>{% for key in ['daily','weekly','biweekly','monthly','yearly'] %}<th class="text-end text-nowrap">{{ '-' if label == 'Total Expenses' else '' }}${{ '%.2f'|format(values[key]) }}</th>{% endfor %}<th></th><th></th></tr>
+    {% endfor %}
+  </tfoot>
+</table>
+</div>
+<p class="small text-muted">Inactive categories remain saved but are excluded from totals. All displayed values are calculated from the original stored amount and rounded to the nearest cent.</p>
+{% endblock %}
