@@ -12,15 +12,6 @@
   <a href="{{ url_for('accounts.bank_accounts') }}" class="btn btn-outline-secondary btn-sm">Refresh</a>
 </div>
 
-{% with messages = get_flashed_messages(with_categories=true) %}
-  {% for category, message in messages %}
-    <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
-      {{ message }}
-      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    </div>
-  {% endfor %}
-{% endwith %}
-
 {% if bank_accounts %}
   <div class="card shadow-sm">
     <div class="table-responsive">
