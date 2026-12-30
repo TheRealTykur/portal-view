@@ -250,6 +250,20 @@ def summary():
             # Do not present a partial holdings sum as the account's total value.
             account["total_value"] = None
 
+        # Allocation is each holding's current market value divided by the
+        # complete account value (cash plus holdings).
+        for holding in account["holdings"]:
+            if (
+                holding["holding_value"] is not None
+                and account["total_value"] is not None
+                and account["total_value"] > Decimal("0")
+            ):
+                holding["account_percentage"] = (
+                    holding["holding_value"] / account["total_value"] * Decimal("100")
+                )
+            else:
+                holding["account_percentage"] = None
+
     return render_template(
         "reports/account_summary.html",
         title="Account Summary",

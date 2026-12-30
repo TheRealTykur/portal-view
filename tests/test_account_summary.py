@@ -48,6 +48,8 @@ def test_account_summary_displays_current_values(client, monkeypatch):
     assert b"Roth IRA" in response.data
     assert b"VTI" in response.data
     assert b"$500.00" in response.data
+    assert b"% of account" in response.data
+    assert b"83.33%" in response.data
     assert b"HSA" in response.data
     assert b"$50.00" in response.data
     assert b"No holdings recorded" in response.data

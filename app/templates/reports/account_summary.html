@@ -69,10 +69,10 @@
                 <tr>
                   <th scope="col">Ticker</th>
                   <th scope="col" class="text-end">Shares</th>
+                  <th scope="col" class="text-end">% of account</th>
                   <th scope="col" class="text-end">Average cost</th>
                   <th scope="col" class="text-end">Current price</th>
                   <th scope="col" class="text-end">Current value</th>
-                  <th scope="col">Price updated (Eastern)</th>
                 </tr>
               </thead>
               <tbody>
@@ -80,6 +80,13 @@
                 <tr>
                   <th scope="row">{{ holding.symbol }}</th>
                   <td class="text-end">{{ "{:,.4f}".format(holding.shares) }}</td>
+                  <td class="text-end">
+                    {% if holding.account_percentage is not none %}
+                      {{ "{:.2f}".format(holding.account_percentage) }}%
+                    {% else %}
+                      —
+                    {% endif %}
+                  </td>
                   <td class="text-end">${{ "{:,.4f}".format(holding.average_cost) }}</td>
                   <td class="text-end">
                     {% if holding.current_price is not none %}
@@ -93,13 +100,6 @@
                       ${{ "{:,.2f}".format(holding.holding_value) }}
                     {% else %}
                       —
-                    {% endif %}
-                  </td>
-                  <td class="small text-secondary">
-                    {% if holding.price_updated_at %}
-                      {{ holding.price_updated_at.strftime('%Y-%m-%d %I:%M %p %Z') }}
-                    {% else %}
-                      Not yet updated
                     {% endif %}
                   </td>
                 </tr>
