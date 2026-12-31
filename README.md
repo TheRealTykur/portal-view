@@ -11,11 +11,11 @@ A modular Flask dashboard hosted on the UGREEN NAS and connected to an existing 
 - 401(k) holdings snapshots by fund and contribution type, included in investment assets and net worth.
 - Bank Accounts page for manually tracking ordinary bank-account names, last four digits, and editable cash balances; accounts marked with last four digits `4010` were historically moved into the old 401(k) balance table.
 - Transactions page for recording investment purchases, viewing recent entries, and deducting purchase costs from brokerage account cash.
-- Separate market-price updater using the free `yfinance` Python package.
+- Market prices are collected by the separate Schwab bots repository's db-scribe service.
 - Net Worth report with monthly historical snapshots and a current calculated value.
 - Utilities page for monthly water, electric, gas, internet, and sewer bills, with editable history, a combined trend chart, and an average based only on complete months.
 - Separate monthly snapshotter service scheduled for the 13th at 11:59 PM Eastern.
-- Market prices are cached in PostgreSQL; the dashboard does not call Yahoo Finance on every page load.
+- Market prices are cached in PostgreSQL; the dashboard reads cached prices from PostgreSQL and does not call the Schwab API on page loads.
 
 ## Database requirements
 
@@ -34,20 +34,30 @@ The application expects these tables to exist before use:
 
 The application does not create or migrate database tables. Create the tables using the SQL schema documented separately. For an existing database, run `migrations/003_create_utilities_bills.sql` once before deploying this version. For an existing database that currently has the manually maintained `"401k"` table, run `migrations/002_create_401k_holdings.sql` once before deploying this version. It renames that table to `"401k_legacy_balances"` to preserve its data, then creates the holdings snapshot tables. The older `001_create_401k_and_move_4010.sql` migration is only needed for installations that have not yet moved `4010` bank-account rows into the old `"401k"` table. Then run migration 002. 
 
-The `market_prices` table must have a unique `symbol` and the columns `current_price`, `currency_code`, and `price_updated_at`. The updater inserts a placeholder row with a zero price for any ticker found in `transactions` but missing from `market_prices`. A successful Yahoo Finance response replaces that placeholder.
+The `market_prices` table must have a unique `symbol` and the columns `current_price`, `currency_code`, and `price_updated_at`. Db-scribe inserts a placeholder row with a zero price for any ticker found in `transactions` but missing from `market_prices`. A successful Schwab quote replaces that placeholder.
 
 ## Market-price updates
 
-The separate `market-updater` service performs two price-update jobs:
+Market prices are maintained by **db-scribe in the separate Schwab bots
+repository**, not by this Flask application. Db-scribe uses the Schwab API to:
 
-- **During regular U.S. equity market hours:** Requests the latest available 15-minute Yahoo Finance candle every 15 minutes and stores its `Close` in `market_prices.current_price`.
-- **After market close:** Starting at 4:15 p.m. Eastern on weekdays, requests daily history and stores the latest completed daily candle in `market_prices.closing_price`, together with its trading date in `closing_price_date`. The updater checks every five minutes while the market is closed and only writes a close when its trading date is newer than the date already stored. If Yahoo has not published the completed candle yet, it retries on the next check. On weekends and before the next session, it can backfill the latest daily close if one is missing.
+- Refresh current quote prices every 15 minutes during regular U.S. equity
+  market hours.
+- Store the latest completed daily close after 4:15 p.m. Eastern, including
+  the trading date.
+- Use Schwab's dated NAV quote for mutual funds when a daily historical candle
+  is not available.
 
-The account summary continues to use `current_price` for its holding valuation. When the daily close is captured, the updater also sets `current_price` to that closing value, so the account summary reflects the official daily candle close after market hours. The separate `closing_price` and `closing_price_date` fields retain the close and its trading date.
+The collector writes to the existing `market_prices` table. It creates a
+placeholder row for transaction symbols that do not yet have a price. Equity
+and ETF daily closes use Schwab daily price-history candles. Schwab does not
+provide historical candles for mutual funds; if a dated NAV is unavailable,
+the existing closing price is retained and db-scribe logs a warning.
 
-For an existing database, run `DAILY_CLOSE_MIGRATION.sql` once before deploying this version. The migration adds `closing_price`, `closing_price_date`, and `closing_price_updated_at` to `market_prices`. The application does not run database migrations automatically.
-
-Yahoo Finance access through `yfinance` is unofficial and may be delayed, throttled, or changed by Yahoo. The daily value is Yahoo Finance's daily candle close, not an exchange-certified feed. Exchange holidays are not explicitly calendared; the updater uses the latest daily candle Yahoo returns and stores each returned trading date only once.
+The finance application no longer runs a market-price updater and no longer
+depends on `yfinance`. The db-scribe container must be configured to connect to
+the same PostgreSQL database used by this application. Do not run a second
+market-price collector against the same table.
 
 ## Configure
 
@@ -60,13 +70,12 @@ Do not commit `.env` to Git.
 
 ## Deploy through the UGREEN Docker interface
 
-The Compose configuration defines three services:
+The Compose configuration defines two services:
 
 - `finance-web`: the Flask/Gunicorn website, exposed on port `5000`.
-- `market-updater`: a background process that refreshes prices using `python -m app.services.price_updater`.
 - `net-worth-snapshotter`: a background process that checks the monthly snapshot schedule using `python -m app.services.net_worth_snapshotter`.
 
-All three services use the same image and `.env` configuration. Update/redeploy the existing project in the UGREEN Docker interface using the updated project files and Compose configuration. All three services should be running. Each background service writes its activity and errors to its own container logs.
+Both services use the same image and `.env` configuration. Market-price collection is handled by db-scribe in the separate Schwab bots Compose project. Update/redeploy this finance project in the UGREEN Docker interface using the updated project files and Compose configuration. Both services should be running.
 
 Open the dashboard at `http://NAS_IP:5000`. The Bank Accounts page is available under Entries at `/accounts/bank`. The 401(k) Holdings page is available under Entries at `/accounts/401k`. The Transactions page is available under Entries at `/transactions/`. The Utilities page is available under Entries at `/utilities/`. The unused Brokerage Accounts navigation item is hidden; its existing database objects and code are retained.
 
@@ -78,7 +87,7 @@ For each account, the summary calculates:
 
 The current schema records buys only. Holdings are therefore calculated by summing purchased quantities per account and ticker. If any holding has no valid market price yet, the account total is marked incomplete rather than presenting a misleading partial total. The individual holding remains visible with an unavailable price.
 
-The displayed holding price is `current_price`, the latest available Yahoo Finance 15-minute candle close during market hours. The separately stored `closing_price` and `closing_price_date` retain the latest completed daily close. Neither is a guaranteed live or exchange-certified quote. Prices can be delayed. The page can be refreshed to read the latest values already stored in PostgreSQL.
+The displayed holding price is `current_price`, the latest Schwab quote retrieved during market hours. The separately stored `closing_price` and `closing_price_date` retain the latest completed daily close. Schwab quote availability and entitlements determine whether prices are real-time or delayed. The page can be refreshed to read the latest values already stored in PostgreSQL.
 
 ## Bank Accounts page
 
